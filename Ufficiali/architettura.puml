@@ -1,0 +1,42 @@
+@startuml architettura
+
+
+class "Interfaccia di gioco" as S1 {
+  Menu e pausa
+  Schermate di gioco
+  HUD
+  Dialoghi
+  Indicatori di pesca       
+}
+
+class "Servizi di gestione del gioco" as S2 {
+  Gestione degli stati di gioco       
+  Gestione delle missioni
+  Gestione delle zone       
+  Gestione dell'input
+}
+
+class "Servizi di gameplay" as S3 {
+  Pesca e catture       
+  Canne da pesca     
+  Pesci rari       
+  Boss
+  Eventi casuali       
+  Catalogo delle specie       
+  Sblocco delle zone
+}
+
+class "Servizi di utilità" as S4 {
+  Salvataggio automatico in background       
+  Scrittura sicura su file temporaneo
+  Caricamento delle risorse       
+  Rendering grafico       
+  Lettura dell'input 
+  Generazione casuale
+}
+
+S1 -[hidden]down-> S2
+S2 -[hidden]down-> S3
+S3 -[hidden]down-> S4
+
+@enduml

@@ -1,0 +1,71 @@
+@startuml
+!pragma layout smetana
+
+interface Pesci
+{
+
+}
+
+interface Personaggi
+{
+
+}
+
+interface Mappa
+{
+
+}
+class Zona implements Mappa
+{
+
+}
+interface Barra 
+{
+
+}
+class ControllerPesca implements Barra
+{
+
+}
+
+class Claudio implements Personaggi
+{
+
+} 
+
+class Venny implements Personaggi
+{
+
+}
+
+class Fishdex
+{
+
+}
+interface inventario
+{
+
+}
+interface Oggetti
+{
+
+}
+
+class Canna_Pesca implements Oggetti
+{
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+@enduml

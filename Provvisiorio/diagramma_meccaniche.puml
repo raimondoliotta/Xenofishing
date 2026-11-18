@@ -1,0 +1,262 @@
+@startuml
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+
+title EXOFISHING - Architettura del Sistema e Meccaniche di Pesca
+
+package "Mondo ed Esplorazione" {
+    class MondoDiGioco {
+        - zoneDisponibili: List<Zona>
+        - zonaCorrente: Zona
+        - meteoAttuale: TipoMeteo
+        + cambiaZona(nuovaZona: Zona): void
+        + generaMeteoCasuale(): TipoMeteo
+    }
+
+    class Zona {
+        - id: String
+        - nome: String
+        - profonditaMassima: float
+        - speciePresenti: List<Pesce>
+        - bossDellaZona: PesceBoss
+        - isSbloccata: boolean
+        + isCompletata(): boolean
+        + sbloccaProssimaZona(): void
+    }
+
+    enum TipoMeteo {
+        SERENO
+        FOSCHIA_DENSA
+        MAREA_IMPROVVISA
+        TEMPESTA_MARINA
+    }
+}
+
+package "Personaggi e Progressione" {
+    abstract class Personaggio {
+        # nome: String
+    }
+
+    class Claudio extends Personaggio {
+        - inventario: Inventario
+        - cannaEquipaggiata: CannaDaPesca
+        - fishdex: Fishdex
+        - barca: Barca
+        + equipaggiaCanna(canna: CannaDaPesca): void
+        + pesca(): void
+    }
+
+    class Venny extends Personaggio {
+        - catalogoOfferte: List<Oggetto>
+        - fobiaDelMare: boolean = true
+        + compraPesce(p: Pesce, claudio: Claudio): void
+        + vendiOggetto(o: Oggetto, claudio: Claudio): void
+        + fabbricaEscaBoss(zona: Zona): EscaBoss
+        + assemblaPezzoRazzo(pezzo: PezzoRazzo, razzo: Razzo): void
+    }
+
+    class Barca {
+        - velocita: float
+        - resistenzaOnde: float
+        - capienzaStiva: int
+        + miglioraScafo(): void
+    }
+
+    class Razzo {
+        - pezziRecuperati: List<PezzoRazzo>
+        - pezziTotaliRichiesti: int = 4
+        + aggiungiPezzo(pezzo: PezzoRazzo): void
+        + isProntoAlLancio(): boolean
+        + decollaVersoLaTerra(): void
+    }
+
+    class Fishdex {
+        - registroCatture: Map<String, Boolean>
+        + registraCattura(p: Pesce): boolean
+        + tutteLeSpecieCatturate(zona: Zona): boolean
+    }
+}
+
+package "Oggetti e Inventario" {
+    abstract class Oggetto {
+        # id: String
+        # nome: String
+        # valoreCrediti: int
+        # descrizione: String
+    }
+
+    class Inventario {
+        - capienzaMassima: int
+        - slot: List<Oggetto>
+        + aggiungi(item: Oggetto): boolean
+        + rimuovi(item: Oggetto): boolean
+        + isPieno(): boolean
+    }
+
+    class PezzoRazzo extends Oggetto {
+        - codiceModulo: String
+        - zonaProvenienza: String
+    }
+
+    class CannaDaPesca extends Oggetto {
+        - livello: int
+        - profonditaMassima: float
+        - resistenzaLenza: float
+        - potenzaMulinello: float
+        + getProfonditaMassima(): float
+    }
+
+    class Esca extends Oggetto {
+        - moltiplicatoreRarita: float
+        - profonditaConsigliata: float
+    }
+
+    class EscaBoss extends Esca {
+        - idBossBersaglio: String
+        + attraiBoss(zona: Zona): boolean
+    }
+}
+
+package "Fauna Aliena (Pesci)" {
+    class Pesce extends Oggetto {
+        - profonditaMin: float
+        - profonditaMax: float
+        - pesoKg: float
+        - rarita: RaritaPesce
+        - comportamento: ComportamentoPesce
+        + getComportamento(): ComportamentoPesce
+    }
+
+    class PesceBoss extends Pesce {
+        - pezzoRazzoDrop: PezzoRazzo
+        - inRageMode: boolean
+        - sogliaRagePercentuale: float = 50.0
+        + attivaRageMode(): void
+        + rilasciaPezzoRazzo(): PezzoRazzo
+    }
+
+    enum RaritaPesce {
+        COMUNE
+        RARO
+        LEGGENDARIO
+        BOSS
+    }
+
+    interface ComportamentoPesce {
+        + calcolaMovimento(tempoDelta: float): float
+        + getForzaFuga(): float
+    }
+
+    class DocilePattern implements ComportamentoPesce {
+        + calcolaMovimento(tempoDelta: float): float
+        + getForzaFuga(): float
+    }
+
+    class GuizzantePattern implements ComportamentoPesce {
+        + calcolaMovimento(tempoDelta: float): float
+        + getForzaFuga(): float
+    }
+
+    class FondoPattern implements ComportamentoPesce {
+        + calcolaMovimento(tempoDelta: float): float
+        + getForzaFuga(): float
+    }
+
+    class ElettricoPattern implements ComportamentoPesce {
+        - intervalloScarica: float
+        + calcolaMovimento(tempoDelta: float): float
+        + getForzaFuga(): float
+        + isScaricaAttiva(): boolean
+    }
+}
+
+package "Meccanica e Minigioco di Pesca" {
+    enum StatoPesca {
+        LANCIO
+        DISCESA_LENZA
+        ATTESA_ABBOCCATA
+        RECUPERO_MINIGIOCO
+        PESCE_CATTURATO
+        LENZA_SPEZZATA
+    }
+
+    class SessionePesca {
+        - statoAttuale: StatoPesca
+        - profonditaEscaCorrente: float
+        - escaEquipaggiata: Esca
+        - minigiocoAttivo: MinigiocoPesca
+        + avviaLancio(potenza: float): void
+        + fermaDiscesaLenza(): void
+        + rilevaAbboccata(): boolean
+        + tentaFerrata(): void
+        + terminaSessione(): void
+    }
+
+    class MinigiocoPesca {
+        - progressoCattura: float
+        - pesceObiettivo: Pesce
+        - barraTensione: BarraTensione
+        - barraTracciamento: BarraTracciamento
+        - cannaInUso: CannaDaPesca
+        - meteo: TipoMeteo
+        + aggiorna(tempoDelta: float): void
+        + tiraMulinello(premuto: boolean): void
+        + isCompletatoConSuccesso(): boolean
+        + isFallito(): boolean
+    }
+
+    class BarraTensione {
+        - tensioneAttuale: float
+        - sogliaMinima: float = 0.0
+        - sogliaOttimaleMax: float = 75.0
+        - sogliaRottura: float = 100.0
+        - tempoInSovraccarico: float
+        - tempoMassimoSovraccarico: float = 1.8
+        + incrementaTensione(valore: float): void
+        + riduciTensione(valore: float): void
+        + isLenzaSpezzata(): boolean
+        + isTensioneOttimale(): boolean
+    }
+
+    class BarraTracciamento {
+        - posizionePesce: float
+        - posizioneZonaVerde: float
+        - larghezzaZonaVerde: float
+        + muoviZonaVerde(spostamento: float): void
+        + aggiornaPosizionePesce(movimento: float): void
+        + isPesceInZonaVerde(): boolean
+    }
+}
+
+' Relazioni principali
+MondoDiGioco "1" *-- "many" Zona
+MondoDiGioco --> TipoMeteo
+Zona "1" *-- "many" Pesce
+Zona "1" *-- "1" PesceBoss
+
+Claudio "1" *-- "1" Inventario
+Claudio "1" *-- "1" Fishdex
+Claudio "1" *-- "1" Barca
+Claudio o-- CannaDaPesca
+Claudio ..> SessionePesca : "avvia"
+
+Venny ..> Razzo : "assembla"
+Venny ..> EscaBoss : "crea"
+
+Inventario "1" o-- "many" Oggetto
+Pesce o-- ComportamentoPesce
+PesceBoss "1" *-- "1" PezzoRazzo
+
+SessionePesca "1" *-- "0..1" MinigiocoPesca
+SessionePesca o-- Esca
+MinigiocoPesca "1" *-- "1" BarraTensione
+MinigiocoPesca "1" *-- "1" BarraTracciamento
+MinigiocoPesca o-- Pesce
+MinigiocoPesca o-- CannaDaPesca
+MinigiocoPesca --> TipoMeteo
+
+@enduml
+
