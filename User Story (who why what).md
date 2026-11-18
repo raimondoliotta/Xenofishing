@@ -25,5 +25,5 @@
 
 ## System
 
-15. **US-17**: As a player, I want each zone to stay locked until I catch the previous zone's boss, so that the game follows the story.
-16. **US-18**: As a player, I want to open the inventory, the Fishdex and the pause menu with fixed keys, with each one always in the same place on screen, so that I can find them quickly.
+15. **US-15**: As a player, I want each zone to stay locked until I catch the previous zone's boss, so that the game follows the story.
+16. **US-16**: As a player, I want to open the inventory, the Fishdex and the pause menu with fixed keys, with each one always in the same place on screen, so that I can find them quickly.
