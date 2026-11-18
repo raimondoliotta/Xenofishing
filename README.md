@@ -1,7 +1,7 @@
-# EXOFISHING_PC
+# XENOFISHING_PC
 Gioco punta e clicca
 
-**EXOFISHING**
+**XENOFISHING**
 
 La Terra è sul punto del collasso a causa di una nuova malattia. Per questo motivo si decide di inviare la popolazione in varie parti dell’universo, nella speranza di poter tornare un giorno sul pianeta originale, una volta trovata una cura al virus. Una parte della popolazione viene mandata su Gliese 1214b, un enorme pianeta completamente ricoperto d’acqua.
 
