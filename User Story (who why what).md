@@ -17,7 +17,7 @@
 
 ## Fishing
 
-10. **US-10**: As a player, I want a fishing minigame with a visual indicator showing the exact moment to pull the rod, so that catching a fish depends on my timing. *(RNF 3)*
+10. **US-10**: As a player, I want a fishing minigame with a visual indicator showing the exact moment to pull the rod, so that catching a fish depends on my timing. 
 11. **US-11**: As a player, I want each zone to have its own fixed set of species, so that every zone feels new.
 12. **US-12**: As a player, I want rare fish to appear now and then, so that every fishing session can surprise me.
 13. **US-13**: As a player, I want random events such as sudden tides and storms, so that each session plays differently.
