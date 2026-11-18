@@ -6,7 +6,7 @@
 2. **US-02**: As a new player, I want a "New Game" button in the main menu, so that I can start a new save.
 3. **US-03**: As a player, I want a "Continue" button that loads my latest save, so that I can resume my run where I left off.
 4. **US-04**: As a player, I want the game to auto-save in the background every time I catch a fish or recover a rocket component, so that I never lose progress, even if I forget to save or quit suddenly. *(RNF 5, 6)*
-5. **US-05**: As a new player, I want a short tutorial when I start a new game, so that I can learn the fishing mechanics. *(RNF 1)*
+5. **US-05**: As a new player, I want a short tutorial when I start a new game, so that I can learn the fishing mechanics. 
 
 ## Capitan Venny
 
