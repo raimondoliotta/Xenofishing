@@ -10,7 +10,7 @@
 
 ## Capitan Venny
 
-6. **US-06**: As a player, I want Capitan Venny to tell me the story and give me the main quest, so that I understand how build the rocket.
+6. **US-06**: As a player, I want Capitan Venny to tell me the story and give me the main quest, so that I understand how to build the rocket.
 7. **US-07**: As a player, I want Capitan Venny to give me the Fishdex, so that I can see which species I have caught and which are still missing in each zone.
 8. **US-08**: As a player, I want to get a new fishing rod from Capitan Venny when a new zone unlocks, so that I can reach deeper waters and catch new species.
 9. **US-09**: As a player, I want to get a special bait once I have caught every species of a zone, so that I can lure the zone's boss.
