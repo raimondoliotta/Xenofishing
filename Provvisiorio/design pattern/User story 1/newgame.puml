@@ -1,0 +1,235 @@
+@startuml NewGame_TDD
+
+title Exo Fishing - Story #1 
+
+' ---------------- Observer ----------------
+package "Menu (Observer)" {
+  class MainMenu {
+    - newGameButton : Button
+    + show() : void
+    + showOverwriteConfirm() : boolean
+  }
+
+  class Button <<Publisher>> {
+    - label : String
+    - listener : ButtonListener
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+    - notifyListener() : void
+  }
+
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+
+  class NewGameListener {
+    - menu : MainMenu
+    + update(source : Button) : void
+  }
+}
+
+' ---------------- Facade + Singleton ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    - {static} instance : GameFacade
+    - director : NewGameDirector
+    - saveManager : SaveManager
+    - currentGame : Game
+    - GameFacade()
+    + {static} getInstance() : GameFacade
+    + {static} resetInstance() : void
+    + hasExistingSave() : boolean
+    + newGame() : Game
+    + getCurrentGame() : Game
+    + setStorage(s : StorageStrategy) : void
+  }
+}
+
+' ---------------- Builder ----------------
+package "Creazione partita (Builder)" {
+  class NewGameDirector <<Director>> {
+    + construct(b : GameBuilder) : void
+  }
+
+  interface GameBuilder <<Builder>> {
+    + reset() : void
+    + setZone(z : Zone) : void
+    + setFishdex(f : Fishdex) : void
+    + setInventory(i : Inventory) : void
+    + setLevel(p : int) : void
+    + getResult() : Game
+  }
+
+  class StarterGameBuilder <<ConcreteBuilder>> {
+    - game : Game
+    + reset() : void
+    + setZone(z : Zone) : void
+    + setFishdex(f : Fishdex) : void
+    + setInventory(i : Inventory) : void
+    + setLevel(p : int) : void
+    + getResult() : Game
+  }
+}
+
+' ---------------- Model + Memento ----------------
+package "Partita (Memento)" {
+  class Game <<Originator / Product>> {
+    - zone : Zone
+    - fishdex : Fishdex
+    - inventory : Inventory
+    - level : int
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+
+  class GameMemento <<Memento>> {
+    - state : String
+    - date : LocalDateTime
+    + getDate() : LocalDateTime
+    + getState() : String
+  }
+
+  class SaveManager <<Caretaker>> {
+    - storage : StorageStrategy
+    + SaveManager(s : StorageStrategy)
+    + save(m : GameMemento) : void
+    + hasSave() : boolean
+  }
+
+  class Fishdex {
+    - caught : Map<String, Boolean>
+    + isEmpty() : boolean
+  }
+
+  class Inventory {
+    - rods : List<Boolean>
+    - baits : List<Boolean>
+  }
+
+
+  enum Zone {
+    FOSSA_DELLE_NEBBIE
+    BARRIERA_DI_COBALTO
+    OCEANO_FLUORESCENTE
+    GRANDE_GOLA_BLU
+    PALAFITTA
+  }
+}
+
+' ---------------- Strategy ----------------
+package "Salvataggio su disco (Strategy)" {
+  interface StorageStrategy <<Strategy>> {
+    + write(m : GameMemento) : void
+    + exists() : boolean
+  }
+
+  class FileStorage <<ConcreteStrategy>> {
+    - path : String
+    + write(m : GameMemento) : void
+    + exists() : boolean
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #1" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class StarterGameBuilderTest <<TestCase>> {
+    - director : NewGameDirector
+    - builder : StarterGameBuilder
+    # setUp() : void
+    + testStartsInPalafitta()
+    + testFishdexIsEmpty()
+    + testInventoryHasOnlyStarterRod()
+    + testLevelIsZero()
+  }
+
+  class GameFacadeNewGameTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : MemoryStorage
+    # setUp() : void
+    # tearDown() : void
+    + testGetInstanceReturnsSameObject()
+    + testNewGameReturnsNotNullGame()
+    + testNewGameSetsCurrentGame()
+    + testNewGameWritesSave()
+    + testHasExistingSaveFalseOnFirstRun()
+    + testHasExistingSaveTrueAfterNewGame()
+  }
+
+  class NewGameButtonTest <<TestCase>> {
+    - menu : MainMenu
+    # setUp() : void
+    # tearDown() : void
+    + testMainMenuHasNewGameButton()
+    + testButtonLabelIsNewGame()
+    + testClickNotifiesListener()
+    + testClickAsksConfirmIfSaveExists()
+  }
+
+  class MemoryStorage <<Fake>> {
+    - saved : GameMemento
+    + write(m : GameMemento) : void
+    + exists() : boolean
+  }
+
+  class NewGameTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+MainMenu *-- Button
+Button o--  ButtonListener : notifica
+ButtonListener <|.. NewGameListener
+NewGameListener --> MainMenu
+NewGameListener --> GameFacade : newGame()
+
+' Facade
+GameFacade --> NewGameDirector
+GameFacade --> SaveManager
+GameFacade --> Game : currentGame
+
+' Builder
+NewGameDirector ..> GameBuilder 
+GameBuilder <|.. StarterGameBuilder
+StarterGameBuilder ..> Game : <<creates>>
+
+' Memento
+Game ..> GameMemento : <<creates>>
+SaveManager o-- GameMemento
+Game *-- Fishdex
+Game *-- Inventory
+Game --> Zone
+
+' Strategy
+SaveManager --> StorageStrategy
+StorageStrategy <|.. FileStorage
+StorageStrategy <|.. MemoryStorage
+
+' Test
+TestCase <|-- StarterGameBuilderTest
+TestCase <|-- GameFacadeNewGameTest
+TestCase <|-- NewGameButtonTest
+StarterGameBuilderTest ..> StarterGameBuilder 
+GameFacadeNewGameTest ..> GameFacade
+GameFacadeNewGameTest ..> MemoryStorage 
+NewGameButtonTest ..> MainMenu 
+NewGameTestSuite o-- StarterGameBuilderTest
+NewGameTestSuite o-- GameFacadeNewGameTest
+NewGameTestSuite o-- NewGameButtonTest
+
+
+note top of NewGameTestSuite
+  Criteri di accettazione story #1:
+  - c'e' il bottone "New Game" nel menu
+  - crea un nuovo salvataggio (Palafitta,
+    Fishdex vuoto, canna base, livello 0)
+  - se esiste un salvataggio chiede conferma
+end note
+
+@enduml
