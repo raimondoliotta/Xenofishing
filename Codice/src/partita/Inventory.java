@@ -1,0 +1,51 @@
+package partita;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Inventario: per ogni canna ed esca indica se il giocatore la possiede. */
+public class Inventory {
+
+    public static final int NUM_RODS = 5;
+    public static final int NUM_BAITS = 5;
+    /** Indice della canna base posseduta a inizio partita. */
+    public static final int STARTER_ROD = 0;
+
+    private final List<Boolean> rods;
+    private final List<Boolean> baits;
+
+    /** Inventario vuoto: nessuna canna e nessuna esca. */
+    public Inventory() {
+        this(Collections.nCopies(NUM_RODS, Boolean.FALSE), Collections.nCopies(NUM_BAITS, Boolean.FALSE));
+    }
+
+    public Inventory(List<Boolean> rods, List<Boolean> baits) {
+        this.rods = new ArrayList<>(rods);
+        this.baits = new ArrayList<>(baits);
+    }
+
+    public boolean hasRod(int index) {
+        return rods.get(index);
+    }
+
+    public void setRod(int index, boolean owned) {
+        rods.set(index, owned);
+    }
+
+    public boolean hasBait(int index) {
+        return baits.get(index);
+    }
+
+    public void setBait(int index, boolean owned) {
+        baits.set(index, owned);
+    }
+
+    public List<Boolean> getRods() {
+        return Collections.unmodifiableList(rods);
+    }
+
+    public List<Boolean> getBaits() {
+        return Collections.unmodifiableList(baits);
+    }
+}
