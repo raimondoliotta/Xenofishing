@@ -1,17 +1,31 @@
 package menu;
 
-import java.awt.Component;
+import java.awt.AlphaComposite;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
+import java.awt.Image;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.awt.image.RescaleOp;
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
 
-import javax.swing.BorderFactory;
+import javax.imageio.ImageIO;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
@@ -93,6 +107,12 @@ public class MainMenu {
 
     // ------------------------- parte grafica -------------------------
 
+    private static final int LARGHEZZA = 1280;
+    private static final int ALTEZZA = 720;
+    /** Fattore di scala delle immagini dei pulsanti (864x240 -> 432x120). */
+    private static final double SCALA_BOTTONI = 0.5;
+    private static final int SPAZIO_BOTTONI = 20;
+
     private JFrame buildFrame() {
         JFrame f = new JFrame("Xeno Fishing");
         f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -102,40 +122,183 @@ public class MainMenu {
                 exitButton.click(); // la X della finestra si comporta come "Esci"
             }
         });
-        f.setSize(400, 350);
-        f.setLocationRelativeTo(null);
         f.setResizable(false);
 
-        JPanel pannello = new JPanel();
-        pannello.setLayout(new BoxLayout(pannello, BoxLayout.Y_AXIS));
-        pannello.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30));
+        File cartella = trovaCartellaAsset();
+        JPanel sfondo = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
+        sfondo.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
+        sfondo.setLayout(new GridBagLayout()); // centra la colonna dei pulsanti
 
-        JLabel titolo = new JLabel("XENO FISHING");
-        titolo.setFont(new Font("SansSerif", Font.BOLD, 28));
-        titolo.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JPanel colonna = new JPanel();
+        colonna.setOpaque(false);
+        colonna.setLayout(new BoxLayout(colonna, BoxLayout.Y_AXIS));
 
-        continueSwingButton = creaBottone(continueButton);
+        continueSwingButton = creaBottone(caricaImmagine(cartella, "bottone_continue.png"), continueButton);
 
-        pannello.add(titolo);
-        pannello.add(Box.createVerticalStrut(30));
-        pannello.add(creaBottone(newGameButton));
-        pannello.add(Box.createVerticalStrut(15));
-        pannello.add(continueSwingButton);
-        pannello.add(Box.createVerticalStrut(15));
-        pannello.add(creaBottone(exitButton));
+        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"), newGameButton));
+        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
+        colonna.add(continueSwingButton);
+        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
+        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_exit.png"), exitButton));
 
-        f.add(pannello);
+        sfondo.add(colonna);
+        f.setContentPane(sfondo);
+        f.pack();
+        f.setLocationRelativeTo(null);
         return f;
     }
 
-    /** Crea il JButton grafico che inoltra il click al Button del modello. */
-    private JButton creaBottone(Button button) {
-        JButton bottone = new JButton(button.getLabel());
-        bottone.setAlignmentX(Component.CENTER_ALIGNMENT);
-        bottone.setMaximumSize(new Dimension(200, 40));
-        bottone.setFont(new Font("SansSerif", Font.PLAIN, 16));
+    /**
+     * Crea il JButton grafico che inoltra il click al Button del modello.
+     * Se l'immagine manca ripiega su un normale pulsante testuale.
+     */
+    private JButton creaBottone(BufferedImage immagine, Button button) {
+        JButton bottone;
+        if (immagine == null) {
+            bottone = new JButton(button.getLabel());
+            bottone.setFont(new Font("SansSerif", Font.PLAIN, 16));
+            Dimension d = new Dimension(200, 40);
+            bottone.setPreferredSize(d);
+            bottone.setMaximumSize(d);
+        } else {
+            BufferedImage base = scala(immagine, SCALA_BOTTONI);
+            bottone = new JButton(new ImageIcon(base));
+            bottone.setRolloverIcon(new ImageIcon(luminosita(base, 1.2f)));
+            bottone.setPressedIcon(new ImageIcon(luminosita(base, 0.8f)));
+            bottone.setDisabledIcon(new ImageIcon(disabilitata(base)));
+            bottone.setToolTipText(button.getLabel());
+            bottone.setBorderPainted(false);
+            bottone.setContentAreaFilled(false);
+            bottone.setFocusPainted(false);
+            bottone.setOpaque(false);
+            bottone.setRolloverEnabled(true);
+            bottone.setBorder(null);
+            Dimension d = new Dimension(base.getWidth(), base.getHeight());
+            bottone.setPreferredSize(d);
+            bottone.setMaximumSize(d);
+        }
+        bottone.setAlignmentX(JComponent.CENTER_ALIGNMENT);
         bottone.setEnabled(button.isEnabled());
         bottone.addActionListener(e -> button.click());
         return bottone;
+    }
+
+    /** Pannello che disegna lo sfondo (GIF animata) adattato alla finestra. */
+    private static final class SfondoPanel extends JPanel {
+
+        private static final long serialVersionUID = 1L;
+        private final transient Image immagine;
+
+        SfondoPanel(Image immagine) {
+            this.immagine = immagine;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (immagine == null) {
+                return;
+            }
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            // "this" come ImageObserver: Swing ridisegna a ogni frame della GIF
+            g2.drawImage(immagine, 0, 0, getWidth(), getHeight(), this);
+            g2.dispose();
+        }
+    }
+
+    // ------------------------- caricamento immagini -------------------------
+
+    /**
+     * Cerca la cartella asset/menu partendo dalla directory di lavoro e dalla
+     * posizione delle classi compilate, cosi' funziona sia da Codice/ sia dalla radice.
+     */
+    private static File trovaCartellaAsset() {
+        List<File> candidati = new ArrayList<>();
+        candidati.add(new File("asset/menu"));
+        candidati.add(new File("../asset/menu"));
+        try {
+            File dir = new File(MainMenu.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI());
+            for (int i = 0; i < 4 && dir != null; i++) {
+                candidati.add(new File(dir, "asset/menu"));
+                dir = dir.getParentFile();
+            }
+        } catch (URISyntaxException | SecurityException | NullPointerException e) {
+            // si usano solo i percorsi relativi
+        }
+        for (File c : candidati) {
+            if (c.isDirectory()) {
+                return c;
+            }
+        }
+        System.err.println("Cartella asset/menu non trovata: uso la grafica di base.");
+        return null;
+    }
+
+    private static BufferedImage caricaImmagine(File cartella, String nome) {
+        if (cartella == null) {
+            return null;
+        }
+        try {
+            return ImageIO.read(new File(cartella, nome));
+        } catch (IOException e) {
+            System.err.println("Impossibile caricare " + nome + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** Le GIF animate vanno caricate col Toolkit: ImageIO leggerebbe solo il primo frame. */
+    private static Image caricaSfondo(File cartella, String nome) {
+        if (cartella == null) {
+            return null;
+        }
+        File file = new File(cartella, nome);
+        return file.isFile() ? Toolkit.getDefaultToolkit().createImage(file.getPath()) : null;
+    }
+
+    /** Ridimensiona senza sfumare i pixel (pixel art). */
+    private static BufferedImage scala(BufferedImage src, double fattore) {
+        int w = (int) Math.round(src.getWidth() * fattore);
+        int h = (int) Math.round(src.getHeight() * fattore);
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        return out;
+    }
+
+    /** Schiarisce (>1) o scurisce (<1) i colori lasciando invariata la trasparenza. */
+    private static BufferedImage luminosita(BufferedImage src, float fattore) {
+        RescaleOp op = new RescaleOp(new float[] {fattore, fattore, fattore, 1f},
+                new float[] {0f, 0f, 0f, 0f}, null);
+        return op.filter(src, null);
+    }
+
+    /** Versione grigia e semitrasparente per il pulsante disabilitato. */
+    private static BufferedImage disabilitata(BufferedImage src) {
+        BufferedImage grigia = new BufferedImage(src.getWidth(), src.getHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < src.getHeight(); y++) {
+            for (int x = 0; x < src.getWidth(); x++) {
+                int argb = src.getRGB(x, y);
+                int a = (argb >>> 24) & 0xFF;
+                int r = (argb >> 16) & 0xFF;
+                int gr = (argb >> 8) & 0xFF;
+                int b = argb & 0xFF;
+                int l = (r * 30 + gr * 59 + b * 11) / 100;
+                grigia.setRGB(x, y, (a << 24) | (l << 16) | (l << 8) | l);
+            }
+        }
+        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
+        g.drawImage(grigia, 0, 0, null);
+        g.dispose();
+        return out;
     }
 }
