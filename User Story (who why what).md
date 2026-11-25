@@ -2,7 +2,7 @@
 
 ## 1. Game Start & Saves
 
-1. **US-01**: As a new player, I want a "New Game" button in the main menu, so that I can start a new save. P
+1. **US-01**: As a player, I want "New Game", "Continue" and "Exit" buttons in the main menu, so that I can start a new game, resume my last save, or quit the game. P
 2. **US-02**: As a player, I want a "Continue" button that loads my latest save, so that I can resume my run where I left off. P
 3. **US-03**: As a player, I want the game to auto-save in the background every time I catch a fish, without blocking my inputs, so that I never lose progress even if I quit suddenly. 
 4. **US-04**: As a new player, I want to see the keybindings from the main menu and the pause menu, so that I know how to play.
