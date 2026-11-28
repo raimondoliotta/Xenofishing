@@ -1,0 +1,122 @@
+@startuml NewGame_dettagliato
+
+title XenoFishing - Nuova partita (dettagliato)
+
+hide footbox
+
+actor Giocatore
+participant ":MainMenu" as Menu
+participant "newGameButton\n:Button" as Button <<Publisher>>
+participant ":NewGameListener" as Listener <<Observer>>
+participant ":GameFacade" as Facade <<Facade, Singleton>>
+participant ":NewGameDirector" as Director <<Director>>
+participant ":StarterGameBuilder" as Builder <<ConcreteBuilder>>
+participant ":Game" as Game <<Product, Originator>>
+participant ":GameMemento" as Memento <<Memento>>
+participant ":SaveManager" as Save <<Caretaker>>
+participant ":StorageStrategy" as Storage <<Strategy>>
+
+Giocatore -> Button : click
+activate Button
+Button -> Listener : update(this)
+activate Listener
+
+' ---- Observer: il listener decide se procedere ----
+Listener -> Facade : GameFacade.getInstance()
+activate Facade
+return facade
+
+Listener -> Facade : hasExistingSave()
+activate Facade
+Facade -> Save : hasSave()
+activate Save
+Save -> Storage : exists()
+activate Storage
+return esiste
+return esiste
+return esiste
+
+alt esiste un salvataggio
+  Listener -> Menu : showOverwriteConfirm()
+  activate Menu
+  return conferma
+  opt conferma == false
+    Listener --> Button : return (nessuna nuova partita)
+  end
+end
+
+' ---- Facade: nuova partita ----
+Listener -> Facade : newGame()
+activate Facade
+
+' ---- Builder ----
+Facade -> Builder ** : new StarterGameBuilder()
+activate Builder
+Builder -> Builder : reset()
+activate Builder
+create Game
+Builder -> Game : new Game()
+deactivate Builder
+deactivate Builder
+
+Facade -> Director : construct(builder)
+activate Director
+  Director -> Builder : reset()
+  activate Builder
+  note right of Builder : crea un nuovo Game\n(sostituisce quello del costruttore)
+  Builder -> Game : new Game()
+  deactivate Builder
+
+  Director -> Builder : setZone(PALAFITTA)
+  activate Builder
+  Builder -> Game : setZone(z)
+  deactivate Builder
+
+  Director -> Builder : setFishdex(new Fishdex())
+  activate Builder
+  Builder -> Game : setFishdex(f)
+  deactivate Builder
+
+  note over Director : new Inventory()\nsetRod(STARTER_ROD, true)
+  Director -> Builder : setInventory(inventory)
+  activate Builder
+  Builder -> Game : setInventory(i)
+  deactivate Builder
+
+  Director -> Builder : setLevel(0)
+  activate Builder
+  Builder -> Game : setLevel(p)
+  deactivate Builder
+deactivate Director
+
+Facade -> Builder : getResult()
+activate Builder
+return game
+note right of Facade : currentGame = game
+
+' ---- Memento: salvataggio iniziale ----
+Facade -> Game : createMemento()
+activate Game
+create Memento
+Game -> Memento : new GameMemento(stato)
+note right of Memento : stato = "zone=PALAFITTA;level=0;\nrods=1,0,...;baits=0,...;fishdex="
+return memento
+
+Facade -> Save : save(memento)
+activate Save
+Save -> Storage : write(memento)
+activate Storage
+return
+return
+
+return game
+
+Listener -> Menu : refresh()
+activate Menu
+note right of Menu : abilita "Continua"\n(ora esiste un salvataggio)
+return
+
+deactivate Listener
+deactivate Button
+
+@enduml
