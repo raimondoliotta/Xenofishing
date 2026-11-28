@@ -63,11 +63,8 @@ public final class GameFacade {
         return currentGame;
     }
 
-    /** Salva la partita corrente (se presente) e chiude il gioco. */
+    /** Chiude il gioco (nessun salvataggio). */
     public void exitGame() {
-        if (currentGame != null) {
-            saveManager.save(currentGame.createMemento());
-        }
         exitHandler.exit();
     }
 

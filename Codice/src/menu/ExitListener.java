@@ -2,7 +2,7 @@ package menu;
 
 import facade.GameFacade;
 
-/** Click su "Esci": chiede conferma, salva e chiude. */
+/** Click su "Esci": chiede conferma e chiude. */
 public class ExitListener implements ButtonListener {
 
     private final MainMenu menu;

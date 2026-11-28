@@ -54,7 +54,7 @@ public class ExitButtonTest extends TestCase {
         assertFalse("rifiutando la conferma il gioco non si chiude", exitHandler.wasCalled());
     }
 
-    public void testExitSavesCurrentGame() {
+    public void testExitDoesNotSave() {
         Game game = facade.newGame();
         game.setLevel(3);
 
@@ -62,7 +62,7 @@ public class ExitButtonTest extends TestCase {
 
         Game saved = new Game();
         saved.restore(storage.read());
-        assertEquals(3, saved.getLevel());
+        assertEquals("Esci non deve sovrascrivere il salvataggio", 0, saved.getLevel());
     }
 
     public void testExitCallsExitHandler() {
