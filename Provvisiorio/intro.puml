@@ -1,0 +1,164 @@
+@startuml intro
+
+title XenoFishing - Intro video dopo la Nuova partita (US-06)
+
+skinparam classAttributeIconSize 0
+
+' ---------------- Intro (logica, Observer) ----------------
+package "intro" {
+
+  class Intro <<Publisher>> {
+    - videoPath : String
+    - finished : boolean
+    - listeners : List<IntroListener>
+    + Intro(videoPath : String)
+    + getVideoPath() : String
+    + complete() : void
+    + skip() : void
+    + isFinished() : boolean
+    + subscribe(l : IntroListener) : void
+    - notifyFinished() : void
+  }
+
+  interface IntroListener <<Observer>> {
+    + onIntroFinished() : void
+  }
+
+  class StoryIntro <<Factory>> {
+    + {static} VIDEO_PATH : String = "asset/intro/intro.mp4"
+    + {static} create() : Intro
+  }
+
+  class IntroWindow <<View (Swing + JavaFX)>> {
+    - frame : JFrame
+    - fxPanel : JFXPanel
+    - player : MediaPlayer
+    - intro : Intro
+    + show(intro : Intro) : void
+    - initFx() : void
+    + close() : void
+  }
+
+  class GameStartListener <<Observer>> {
+    + onIntroFinished() : void
+  }
+}
+
+note right of Intro
+  Non dipende da JavaFX: si testa senza video.
+  complete() = video arrivato alla fine
+  skip()     = Esc o errore di riproduzione
+  Entrambi: finished = true e notifyFinished()
+  (solo la prima volta)
+end note
+
+note right of IntroWindow
+  JFXPanel incorpora JavaFX nella finestra Swing.
+  initFx() gira sul thread JavaFX (Platform.runLater):
+    media  = new Media(file.toURI())
+    player = new MediaPlayer(media)
+    view   = new MediaView(player)
+    player.setOnEndOfMedia(-> intro.complete())
+    player.setOnError(-> intro.skip())
+    player.play()
+  Esc -> player.stop(); intro.skip()
+  A intro finita chiude la finestra
+end note
+
+note bottom of StoryIntro
+  Video: MP4, H.264 + AAC,
+  risoluzione della finestra di gioco, 30 fps
+end note
+
+note bottom of GameStartListener
+  Segnaposto: qui si agganciera'
+  US-07 (Capitan Venny e la quest)
+end note
+
+' ---------------- Libreria JavaFX (OpenJFX) ----------------
+package "javafx (libreria OpenJFX)" #EEEEEE {
+  class JFXPanel <<javafx.embed.swing>>
+  class Media <<javafx.scene.media>>
+  class MediaPlayer <<javafx.scene.media>> {
+    + play() : void
+    + stop() : void
+    + setOnEndOfMedia(r : Runnable) : void
+    + setOnError(r : Runnable) : void
+  }
+  class MediaView <<javafx.scene.media>>
+}
+
+' ---------------- Classi esistenti (solo membri nuovi) ----------------
+package "facade" {
+  class GameFacade <<Facade, Singleton>> {
+    + newGame() : Game
+    + startIntro(l : IntroListener) : Intro
+  }
+}
+
+package "menu" {
+  class MainMenu {
+    + hide() : void
+    + showIntro(intro : Intro) : void
+  }
+
+  class NewGameListener <<Observer>> {
+    + update(source : Button) : void
+  }
+}
+
+note right of NewGameListener
+  update():
+    facade.newGame()
+    menu.hide()
+    menu.showIntro(facade.startIntro(new GameStartListener()))
+  (Continua NON avvia l'intro)
+end note
+
+' ---------------- Test ----------------
+package "test" {
+  class IntroTest <<TestCase>> {
+    - intro : Intro
+    - listener : FakeIntroListener
+    # setUp() : void
+    + testNotFinishedAtStart()
+    + testCompleteFinishesAndNotifies()
+    + testSkipFinishesAndNotifies()
+    + testNotifiesOnlyOnce()
+    + testVideoPathIsMp4()
+    + testNewGameStartsIntro()
+    + testContinueDoesNotStartIntro()
+  }
+
+  class FakeIntroListener <<Fake>> {
+    - calls : int
+    + onIntroFinished() : void
+    + getCalls() : int
+  }
+}
+
+' ---------------- Relazioni ----------------
+Intro --> "*" IntroListener : notifica
+IntroListener <|.. GameStartListener
+IntroListener <|.. FakeIntroListener
+StoryIntro ..> Intro : <<create>>
+
+IntroWindow --> Intro : complete() / skip()
+IntroWindow *-- JFXPanel
+IntroWindow --> MediaPlayer
+IntroWindow ..> Media : <<create>>
+IntroWindow ..> MediaView : <<create>>
+MediaPlayer --> Media
+MediaView --> MediaPlayer
+
+GameFacade ..> StoryIntro : create()
+GameFacade ..> Intro
+NewGameListener --> GameFacade : newGame()\nstartIntro()
+NewGameListener --> MainMenu : hide()\nshowIntro()
+NewGameListener ..> GameStartListener : <<create>>
+MainMenu ..> IntroWindow : <<create>>
+
+IntroTest --> Intro
+IntroTest --> FakeIntroListener
+
+@enduml

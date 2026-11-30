@@ -1,0 +1,101 @@
+@startuml Intro
+
+title XenoFishing - Intro video dopo la Nuova partita (US-06)
+
+hide footbox
+
+actor Giocatore
+participant ":NewGameListener" as Listener <<Observer>>
+participant ":GameFacade" as Facade <<Facade>>
+participant ":MainMenu" as Menu
+participant "StoryIntro" as Factory <<Factory>>
+participant ":Intro" as Intro <<Publisher>>
+participant ":IntroWindow" as Window <<View>>
+participant ":MediaPlayer" as Player <<JavaFX>>
+participant ":GameStartListener" as Next <<Observer>>
+
+activate Listener
+
+Listener -> Facade : newGame()
+activate Facade
+note right of Facade : dettagli in\nNewGame_semplificato
+return game
+
+Listener -> Menu : hide()
+activate Menu
+return
+
+' ---- Creazione dell'intro ----
+create Next
+Listener -> Next : new GameStartListener()
+
+Listener -> Facade : startIntro(next)
+activate Facade
+Facade -> Factory : create()
+activate Factory
+create Intro
+Factory -> Intro : new Intro("asset/intro/intro.mp4")
+return intro
+Facade -> Intro : subscribe(next)
+activate Intro
+return
+return intro
+
+' ---- Avvio del video ----
+Listener -> Menu : showIntro(intro)
+activate Menu
+create Window
+Menu -> Window : new IntroWindow()
+Menu -> Window : show(intro)
+activate Window
+note right of Window : crea JFrame + JFXPanel
+Window -> Window : Platform.runLater(initFx)
+activate Window
+Window -> Intro : getVideoPath()
+activate Intro
+return path
+note right of Window : new Media(path)\nnew MediaView(player)
+create Player
+Window -> Player : new MediaPlayer(media)
+Window -> Player : setOnEndOfMedia(...)
+Window -> Player : setOnError(...)
+Window -> Player : play()
+activate Player
+deactivate Window
+deactivate Window
+return
+return
+deactivate Listener
+
+' ---- Fine dell'intro ----
+alt il video arriva alla fine
+  Player -> Window : onEndOfMedia
+  Window -> Intro : complete()
+else il giocatore preme Esc
+  Giocatore -> Window : tasto Esc
+  Window -> Player : stop()
+  Window -> Intro : skip()
+else errore di riproduzione (file mancante o formato non supportato)
+  Player -> Window : onError
+  Window -> Intro : skip()
+end
+deactivate Player
+
+activate Window
+activate Intro
+note left of Intro : finished = true\n(solo la prima volta)
+Intro -> Intro : notifyFinished()
+activate Intro
+Intro -> Next : onIntroFinished()
+activate Next
+note right of Next : Prossimo passo: US-07\n(Capitan Venny spiega la quest)
+Next --> Intro
+deactivate Next
+deactivate Intro
+Intro --> Window
+deactivate Intro
+
+Window -> Window : close()
+deactivate Window
+
+@enduml
