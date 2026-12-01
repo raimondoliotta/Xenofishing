@@ -1,0 +1,194 @@
+@startuml Tutorial_TDD
+
+title XenoFishing - Story #4: Tutorial 
+
+
+' ---------------- Iterator ----------------
+package "Tutorial (Iterator)" {
+  interface SlideCollection <<Aggregate>> {
+    + createIterator() : SlideIterator
+  }
+
+  class TutorialSlides <<ConcreteAggregate>> {
+    - slides : List<Slide>
+    + TutorialSlides()
+    + createIterator() : SlideIterator
+    + size() : int
+  }
+
+  interface SlideIterator <<Iterator>> {
+    + hasNext() : boolean
+    + next() : Slide
+  }
+
+  class TutorialSlideIterator <<ConcreteIterator>> {
+    - slides : List<Slide>
+    - position : int
+    + hasNext() : boolean
+    + next() : Slide
+  }
+
+  class Slide {
+    - image : Image
+    + getSlide() : Image
+  }
+}
+
+' ---------------- Observer (riuso del menu) ----------------
+package "Interfaccia tutorial (Observer)" {
+  class TutorialView {
+    - iterator : SlideIterator
+    - current : Slide
+    - nextButton : Button
+    - skipButton : Button
+    + start(slides : SlideCollection) : void
+    + showNext() : void
+    + getCurrentSlide() : Slide
+    + isLastSlide() : boolean
+    + close() : void
+  }
+
+  class NextSlideListener {
+    - view : TutorialView
+    + update(source : Button) : void
+  }
+
+  class SkipTutorialListener {
+    - view : TutorialView
+    + update(source : Button) : void
+  }
+}
+
+package "Menu (Observer)" {
+  class Button <<Publisher>> {
+    - label : String
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+    + setLabel(s : String) : void
+  }
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+  class NewGameListener {
+    + update(source : Button) : void
+  }
+}
+
+' ---------------- Facade + Memento (estensioni) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + newGame() : Game
+    + continueGame() : Game
+    + shouldShowTutorial() : boolean
+    + completeTutorial() : void
+  }
+}
+
+package "Partita (Memento)" {
+  class Game <<Originator>> {
+    - tutorialCompleted : boolean
+    + isTutorialCompleted() : boolean
+    + setTutorialCompleted(b : boolean) : void
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+  class SaveManager <<Caretaker>> {
+    + save(m : GameMemento) : void
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #4" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class TutorialSlidesTest <<TestCase>> {
+    - slides : TutorialSlides
+    # setUp() : void
+    + testHasThreeSlides()
+    + testEverySlideHasImage()
+    + testIteratorReturnsSlidesInOrder()
+    + testHasNextFalseAfterLastSlide()
+  }
+
+  class TutorialViewTest <<TestCase>> {
+    - view : TutorialView
+    # setUp() : void
+    # tearDown() : void
+    + testStartShowsFirstSlide()
+    + testNextButtonShowsNextSlide()
+    + testLastSlideButtonSaysStart()
+    + testNextOnLastSlideClosesTutorial()
+    + testSkipClosesTutorial()
+  }
+
+  class TutorialFacadeTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : MemoryStorage
+    # setUp() : void
+    # tearDown() : void
+    + testNewGameShowsTutorial()
+    + testCompleteTutorialIsSaved()
+    + testContinueDoesNotShowTutorialAgain()
+  }
+
+  class MemoryStorage <<Fake>>
+
+  class TutorialTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Iterator
+SlideCollection <|.. TutorialSlides
+SlideIterator <|.. TutorialSlideIterator
+TutorialSlides *-- "3" Slide
+TutorialSlides ..> TutorialSlideIterator : <<creates>>
+TutorialSlideIterator --> Slide
+
+' Observer
+TutorialView --> SlideIterator
+TutorialView ..> SlideCollection : createIterator()
+TutorialView *-- Button : next / skip
+Button o-- ButtonListener : notifica
+ButtonListener <|.. NextSlideListener
+ButtonListener <|.. SkipTutorialListener
+ButtonListener <|.. NewGameListener
+NextSlideListener --> TutorialView : showNext()
+SkipTutorialListener --> TutorialView : close()
+NewGameListener ..> TutorialView : start() se\nshouldShowTutorial()
+
+' Facade / Memento
+TutorialView ..> GameFacade : completeTutorial()
+GameFacade --> Game : currentGame
+GameFacade --> SaveManager
+
+' Test
+TestCase <|-- TutorialSlidesTest
+TestCase <|-- TutorialViewTest
+TestCase <|-- TutorialFacadeTest
+TutorialSlidesTest ..> TutorialSlides
+TutorialViewTest ..> TutorialView
+TutorialFacadeTest ..> GameFacade
+TutorialFacadeTest ..> MemoryStorage
+TutorialTestSuite o-- TutorialSlidesTest
+TutorialTestSuite o-- TutorialViewTest
+TutorialTestSuite o-- TutorialFacadeTest
+
+note top of TutorialTestSuite
+  Criteri di accettazione story #4:
+  - dopo "Nuova partita" compare il tutorial
+  - Capitan Venny spiega come tornare sulla Terra
+    e assegna la quest principale (dialogo)
+  - Capitan Venny spiega le meccaniche di pesca
+  - "Avanti" passa alla slide successiva
+  - all'ultima slide "Inizia" avvia il gioco
+  - "Salta" chiude subito il tutorial
+  - il tutorial visto/saltato viene salvato
+    e non ricompare con "Continua"
+end note
+
+@enduml
