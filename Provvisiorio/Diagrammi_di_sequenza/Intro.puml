@@ -1,17 +1,16 @@
 @startuml Intro
 
-title XenoFishing - Intro video dopo la Nuova partita (US-06)
+title XenoFishing - Intro dopo la Nuova partita (US-06)
 
 hide footbox
 
 actor Giocatore
 participant ":NewGameListener" as Listener <<Observer>>
 participant ":GameFacade" as Facade <<Facade>>
-participant ":MainMenu" as Menu
 participant "StoryIntro" as Factory <<Factory>>
-participant ":Intro" as Intro <<Publisher>>
-participant ":IntroWindow" as Window <<View>>
-participant ":MediaPlayer" as Player <<JavaFX>>
+participant ":Intro" as Intro <<Context, Publisher>>
+participant ":MainMenu" as Menu
+participant ":IntroPanel" as Panel <<View>>
 participant ":GameStartListener" as Next <<Observer>>
 
 activate Listener
@@ -21,81 +20,83 @@ activate Facade
 note right of Facade : dettagli in\nNewGame_semplificato
 return game
 
-Listener -> Menu : hide()
+Listener -> Menu : refresh()
 activate Menu
 return
 
 ' ---- Creazione dell'intro ----
 create Next
-Listener -> Next : new GameStartListener()
+Listener -> Next : new GameStartListener(menu)
 
 Listener -> Facade : startIntro(next)
 activate Facade
 Facade -> Factory : create()
 activate Factory
+note right of Factory : legge asset/intro\nschermata_intro_1..7\ndialogo_mare_01..17\n(ordinati per numero)
 create Intro
-Factory -> Intro : new Intro("asset/intro/intro.mp4")
+Factory -> Intro : new Intro(schermate, dialoghi)
+note right of Intro : stato = SchermateState
 return intro
 Facade -> Intro : subscribe(next)
 activate Intro
 return
 return intro
 
-' ---- Avvio del video ----
+' ---- Visualizzazione ----
 Listener -> Menu : showIntro(intro)
 activate Menu
-create Window
-Menu -> Window : new IntroWindow()
-Menu -> Window : show(intro)
-activate Window
-note right of Window : crea JFrame + JFXPanel
-Window -> Window : Platform.runLater(initFx)
-activate Window
-Window -> Intro : getVideoPath()
-activate Intro
-return path
-note right of Window : new Media(path)\nnew MediaView(player)
-create Player
-Window -> Player : new MediaPlayer(media)
-Window -> Player : setOnEndOfMedia(...)
-Window -> Player : setOnError(...)
-Window -> Player : play()
-activate Player
-deactivate Window
-deactivate Window
+create Panel
+Menu -> Panel : new IntroPanel(intro)
+Menu -> Menu : mostraPannello(panel)
+Menu -> Panel : start()
+activate Panel
+note right of Panel : avvia il timer (4 s)
 return
 return
 deactivate Listener
 
-' ---- Fine dell'intro ----
-alt il video arriva alla fine
-  Player -> Window : onEndOfMedia
-  Window -> Intro : complete()
-else il giocatore preme Esc
-  Giocatore -> Window : tasto Esc
-  Window -> Player : stop()
-  Window -> Intro : skip()
-else errore di riproduzione (file mancante o formato non supportato)
-  Player -> Window : onError
-  Window -> Intro : skip()
+' ---- Fase 1: schermate ----
+group Schermate (SchermateState)
+  loop ogni 4 s, finche' ci sono schermate
+    Panel -> Intro : tick()
+    activate Intro
+    note right of Intro : nextSchermata()\n(dopo l'ultima: goToDialoghi())
+    return
+    Panel -> Panel : repaint()
+  end
+  opt il giocatore preme Esc
+    Giocatore -> Panel : Esc
+    Panel -> Intro : pressSkip()
+    activate Intro
+    note right of Intro : goToDialoghi()\nstato = DialoghiState
+    return
+    Panel -> Panel : timer.stop(); repaint()
+  end
 end
-deactivate Player
 
-activate Window
+' ---- Fase 2: dialoghi ----
+group Dialoghi (DialoghiState)
+  loop per ogni dialogo
+    Giocatore -> Panel : Invio
+    Panel -> Intro : pressEnter()
+    activate Intro
+    note right of Intro : nextDialogo()\n(Esc e timer ignorati)
+    return
+    Panel -> Panel : repaint()
+  end
+end
+
+' ---- Fine ----
+note over Intro : dopo l'ultimo dialogo: finish()\nstato = FinitaState
 activate Intro
-note left of Intro : finished = true\n(solo la prima volta)
 Intro -> Intro : notifyFinished()
-activate Intro
 Intro -> Next : onIntroFinished()
 activate Next
-note right of Next : Prossimo passo: US-07\n(Capitan Venny spiega la quest)
-Next --> Intro
-deactivate Next
+Next -> Menu : showPlaceholder()
+activate Menu
+note right of Menu : "Gioco in costruzione"\n(qui andra' la schermata di gioco)
+return
+return
 deactivate Intro
-Intro --> Window
-deactivate Intro
-
-Window -> Window : close()
-deactivate Window
 
 @enduml

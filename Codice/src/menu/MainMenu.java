@@ -1,6 +1,8 @@
 package menu;
 
 import java.awt.AlphaComposite;
+import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -15,9 +17,6 @@ import java.awt.image.BufferedImage;
 import java.awt.image.RescaleOp;
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.util.ArrayList;
-import java.util.List;
 
 import javax.imageio.ImageIO;
 import javax.swing.Box;
@@ -27,9 +26,14 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 
 import facade.GameFacade;
+import intro.Intro;
+import intro.IntroPanel;
+import risorse.Asset;
 
 /**
  * Menu principale. La logica dei pulsanti (Button + listener) non dipende da Swing,
@@ -93,6 +97,42 @@ public class MainMenu {
         }
     }
 
+    /**
+     * Mostra l'intro nella finestra del menu (al posto dei pulsanti).
+     * Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showIntro(Intro intro) {
+        if (frame == null) {
+            return;
+        }
+        IntroPanel panel = new IntroPanel(intro);
+        panel.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
+        mostraPannello(panel);
+        panel.start();
+    }
+
+    /** Schermata provvisoria mostrata a fine intro, finche' il gioco non esiste. */
+    public void showPlaceholder() {
+        if (frame == null) {
+            return;
+        }
+        JLabel scritta = new JLabel("Gioco in costruzione", SwingConstants.CENTER);
+        scritta.setFont(new Font("SansSerif", Font.BOLD, 36));
+        scritta.setForeground(Color.WHITE);
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.BLACK);
+        panel.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
+        panel.add(scritta);
+        mostraPannello(panel);
+    }
+
+    private void mostraPannello(JPanel panel) {
+        frame.setContentPane(panel);
+        frame.revalidate();
+        frame.repaint();
+        panel.requestFocusInWindow();
+    }
+
     public Button getNewGameButton() {
         return newGameButton;
     }
@@ -124,7 +164,7 @@ public class MainMenu {
         });
         f.setResizable(false);
 
-        File cartella = trovaCartellaAsset();
+        File cartella = Asset.trovaCartella("asset/menu");
         JPanel sfondo = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
         sfondo.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
         sfondo.setLayout(new GridBagLayout()); // centra la colonna dei pulsanti
@@ -209,33 +249,6 @@ public class MainMenu {
     }
 
     // ------------------------- caricamento immagini -------------------------
-
-    /**
-     * Cerca la cartella asset/menu partendo dalla directory di lavoro e dalla
-     * posizione delle classi compilate, cosi' funziona sia da Codice/ sia dalla radice.
-     */
-    private static File trovaCartellaAsset() {
-        List<File> candidati = new ArrayList<>();
-        candidati.add(new File("asset/menu"));
-        candidati.add(new File("../asset/menu"));
-        try {
-            File dir = new File(MainMenu.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI());
-            for (int i = 0; i < 4 && dir != null; i++) {
-                candidati.add(new File(dir, "asset/menu"));
-                dir = dir.getParentFile();
-            }
-        } catch (URISyntaxException | SecurityException | NullPointerException e) {
-            // si usano solo i percorsi relativi
-        }
-        for (File c : candidati) {
-            if (c.isDirectory()) {
-                return c;
-            }
-        }
-        System.err.println("Cartella asset/menu non trovata: uso la grafica di base.");
-        return null;
-    }
 
     private static BufferedImage caricaImmagine(File cartella, String nome) {
         if (cartella == null) {

@@ -2,7 +2,10 @@ package menu;
 
 import facade.GameFacade;
 
-/** Click su "Nuova partita": chiede conferma se esiste gia' un salvataggio. */
+/**
+ * Click su "Nuova partita": chiede conferma se esiste gia' un salvataggio,
+ * crea la partita e avvia l'intro.
+ */
 public class NewGameListener implements ButtonListener {
 
     private final MainMenu menu;
@@ -19,5 +22,6 @@ public class NewGameListener implements ButtonListener {
         }
         facade.newGame();
         menu.refresh();
+        menu.showIntro(facade.startIntro(new GameStartListener(menu)));
     }
 }

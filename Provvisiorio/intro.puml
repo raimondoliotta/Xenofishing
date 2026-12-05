@@ -1,23 +1,55 @@
 @startuml intro
 
-title XenoFishing - Intro video dopo la Nuova partita (US-06)
+title XenoFishing - Intro dopo la Nuova partita (US-06)
 
 skinparam classAttributeIconSize 0
 
-' ---------------- Intro (logica, Observer) ----------------
+' ---------------- Intro (State + Observer) ----------------
 package "intro" {
 
-  class Intro <<Publisher>> {
-    - videoPath : String
-    - finished : boolean
+  class Intro <<Context, Publisher>> {
+    - schermate : List<String>
+    - dialoghi : List<String>
     - listeners : List<IntroListener>
-    + Intro(videoPath : String)
-    + getVideoPath() : String
-    + complete() : void
-    + skip() : void
+    - stato : IntroState
+    - index : int
+    + Intro(schermate : List<String>, dialoghi : List<String>)
+    + tick() : void
+    + pressEnter() : void
+    + pressSkip() : void
+    + current() : String
+    + isInSchermate() : boolean
     + isFinished() : boolean
+    + getSchermate() : List<String>
+    + getDialoghi() : List<String>
     + subscribe(l : IntroListener) : void
     - notifyFinished() : void
+    ~ nextSchermata() : void
+    ~ goToDialoghi() : void
+    ~ nextDialogo() : void
+    ~ finish() : void
+  }
+
+  interface IntroState <<State>> {
+    + tick(intro : Intro) : void
+    + enter(intro : Intro) : void
+    + skip(intro : Intro) : void
+  }
+
+  class SchermateState <<ConcreteState>> {
+    + tick(intro) : nextSchermata()
+    + enter(intro) : ignorato
+    + skip(intro) : goToDialoghi()
+  }
+
+  class DialoghiState <<ConcreteState>> {
+    + tick(intro) : ignorato
+    + enter(intro) : nextDialogo()
+    + skip(intro) : ignorato
+  }
+
+  class FinitaState <<ConcreteState>> {
+    + tick / enter / skip : ignorati
   }
 
   interface IntroListener <<Observer>> {
@@ -25,67 +57,53 @@ package "intro" {
   }
 
   class StoryIntro <<Factory>> {
-    + {static} VIDEO_PATH : String = "asset/intro/intro.mp4"
+    + {static} CARTELLA : String = "asset/intro"
+    + {static} PREFISSO_SCHERMATE : String = "schermata_intro_"
+    + {static} PREFISSO_DIALOGHI : String = "dialogo_mare_"
     + {static} create() : Intro
+    + {static} create(cartella : File) : Intro
+    - {static} immagini(cartella : File, prefisso : String) : List<String>
+    - {static} numero(f : File) : int
   }
 
-  class IntroWindow <<View (Swing + JavaFX)>> {
-    - frame : JFrame
-    - fxPanel : JFXPanel
-    - player : MediaPlayer
+  class IntroPanel <<View (Swing)>> {
+    + {static} DURATA_SCHERMATA_MS : int = 4000
     - intro : Intro
-    + show(intro : Intro) : void
-    - initFx() : void
-    + close() : void
-  }
-
-  class GameStartListener <<Observer>> {
-    + onIntroFinished() : void
+    - timer : javax.swing.Timer
+    - cache : Map<String, BufferedImage>
+    + IntroPanel(intro : Intro)
+    + start() : void
+    - esegui(input : Runnable) : void
+    # paintComponent(g : Graphics) : void
   }
 }
 
-note right of Intro
-  Non dipende da JavaFX: si testa senza video.
-  complete() = video arrivato alla fine
-  skip()     = Esc o errore di riproduzione
-  Entrambi: finished = true e notifyFinished()
-  (solo la prima volta)
+note right of SchermateState
+  Le schermate avanzano da sole
+  (timer di 4 s). Esc le salta tutte.
 end note
 
-note right of IntroWindow
-  JFXPanel incorpora JavaFX nella finestra Swing.
-  initFx() gira sul thread JavaFX (Platform.runLater):
-    media  = new Media(file.toURI())
-    player = new MediaPlayer(media)
-    view   = new MediaView(player)
-    player.setOnEndOfMedia(-> intro.complete())
-    player.setOnError(-> intro.skip())
-    player.play()
-  Esc -> player.stop(); intro.skip()
-  A intro finita chiude la finestra
+note right of DialoghiState
+  I dialoghi avanzano solo con Invio
+  e non si possono saltare.
+end note
+
+note right of IntroPanel
+  Timer 4000 ms -> intro.tick()
+  Esc           -> intro.pressSkip()
+  Invio         -> intro.pressEnter()
+  Durante le schermate mostra "Esc per saltare"
 end note
 
 note bottom of StoryIntro
-  Video: MP4, H.264 + AAC,
-  risoluzione della finestra di gioco, 30 fps
+  Ordina le immagini per numero:
+  dialogo_mare_08 -> dialogo_mare_11
 end note
 
-note bottom of GameStartListener
-  Segnaposto: qui si agganciera'
-  US-07 (Capitan Venny e la quest)
-end note
-
-' ---------------- Libreria JavaFX (OpenJFX) ----------------
-package "javafx (libreria OpenJFX)" #EEEEEE {
-  class JFXPanel <<javafx.embed.swing>>
-  class Media <<javafx.scene.media>>
-  class MediaPlayer <<javafx.scene.media>> {
-    + play() : void
-    + stop() : void
-    + setOnEndOfMedia(r : Runnable) : void
-    + setOnError(r : Runnable) : void
+package "risorse" {
+  class Asset {
+    + {static} trovaCartella(sottocartella : String) : File
   }
-  class MediaView <<javafx.scene.media>>
 }
 
 ' ---------------- Classi esistenti (solo membri nuovi) ----------------
@@ -98,36 +116,54 @@ package "facade" {
 
 package "menu" {
   class MainMenu {
-    + hide() : void
     + showIntro(intro : Intro) : void
+    + showPlaceholder() : void
+    - mostraPannello(panel : JPanel) : void
   }
 
   class NewGameListener <<Observer>> {
     + update(source : Button) : void
+  }
+
+  class GameStartListener <<Observer>> {
+    - menu : MainMenu
+    + GameStartListener(menu : MainMenu)
+    + onIntroFinished() : void
   }
 }
 
 note right of NewGameListener
   update():
     facade.newGame()
-    menu.hide()
-    menu.showIntro(facade.startIntro(new GameStartListener()))
+    menu.refresh()
+    menu.showIntro(facade.startIntro(new GameStartListener(menu)))
   (Continua NON avvia l'intro)
+end note
+
+note bottom of GameStartListener
+  Per ora mostra "Gioco in costruzione".
+  Qui si agganciera' la schermata di gioco.
 end note
 
 ' ---------------- Test ----------------
 package "test" {
   class IntroTest <<TestCase>> {
-    - intro : Intro
-    - listener : FakeIntroListener
-    # setUp() : void
-    + testNotFinishedAtStart()
-    + testCompleteFinishesAndNotifies()
-    + testSkipFinishesAndNotifies()
-    + testNotifiesOnlyOnce()
-    + testVideoPathIsMp4()
-    + testNewGameStartsIntro()
-    + testContinueDoesNotStartIntro()
+    + testStartsAtFirstSchermata()
+    + testTickAdvancesSchermate()
+    + testTickAfterLastSchermataGoesToFirstDialogo()
+    + testSkipGoesToFirstDialogo()
+    + testEnterIgnoredDuringSchermate()
+    + testTickAndSkipIgnoredDuringDialoghi()
+    + testEnterAdvancesDialoghi()
+    + testEnterOnLastDialogoFinishesAndNotifiesOnce()
+    + testWithoutSchermateStartsFromDialoghi()
+    + testWithoutImagesIsFinished()
+  }
+
+  class StoryIntroTest <<TestCase>> {
+    + testSchermateInNumericOrder()
+    + testDialoghiInNumericOrderWithGaps()
+    + testMissingFolderGivesFinishedIntro()
   }
 
   class FakeIntroListener <<Fake>> {
@@ -138,27 +174,27 @@ package "test" {
 }
 
 ' ---------------- Relazioni ----------------
+Intro o-- IntroState : stato
+IntroState <|.. SchermateState
+IntroState <|.. DialoghiState
+IntroState <|.. FinitaState
 Intro --> "*" IntroListener : notifica
 IntroListener <|.. GameStartListener
 IntroListener <|.. FakeIntroListener
 StoryIntro ..> Intro : <<create>>
-
-IntroWindow --> Intro : complete() / skip()
-IntroWindow *-- JFXPanel
-IntroWindow --> MediaPlayer
-IntroWindow ..> Media : <<create>>
-IntroWindow ..> MediaView : <<create>>
-MediaPlayer --> Media
-MediaView --> MediaPlayer
+StoryIntro ..> Asset : trovaCartella()
+IntroPanel --> Intro : tick() / pressEnter() / pressSkip()
 
 GameFacade ..> StoryIntro : create()
-GameFacade ..> Intro
 NewGameListener --> GameFacade : newGame()\nstartIntro()
-NewGameListener --> MainMenu : hide()\nshowIntro()
+NewGameListener --> MainMenu : showIntro()
 NewGameListener ..> GameStartListener : <<create>>
-MainMenu ..> IntroWindow : <<create>>
+GameStartListener --> MainMenu : showPlaceholder()
+MainMenu ..> IntroPanel : <<create>>
+MainMenu ..> Asset : trovaCartella()
 
 IntroTest --> Intro
 IntroTest --> FakeIntroListener
+StoryIntroTest --> StoryIntro
 
 @enduml

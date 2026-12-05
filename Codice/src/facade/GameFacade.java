@@ -4,6 +4,9 @@ import builder.NewGameDirector;
 import builder.StarterGameBuilder;
 import chiusura.ExitHandler;
 import chiusura.SystemExitHandler;
+import intro.Intro;
+import intro.IntroListener;
+import intro.StoryIntro;
 import partita.Game;
 import partita.GameMemento;
 import partita.SaveManager;
@@ -49,6 +52,13 @@ public final class GameFacade {
         currentGame = builder.getResult();
         saveManager.save(currentGame.createMemento());
         return currentGame;
+    }
+
+    /** Crea l'intro della nuova partita e iscrive chi va avvisato quando finisce. */
+    public Intro startIntro(IntroListener l) {
+        Intro intro = StoryIntro.create();
+        intro.subscribe(l);
+        return intro;
     }
 
     /** Carica l'ultimo salvataggio e lo rende partita corrente; null se non esiste. */
