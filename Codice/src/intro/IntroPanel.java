@@ -98,7 +98,7 @@ public class IntroPanel extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         if (intro.isInSchermate()) {
-            disegnaSuggerimento(g2, "Esc per saltare");
+            disegnaSuggerimento(g2, "Press Esc to skip");
         }
         g2.dispose();
     }
