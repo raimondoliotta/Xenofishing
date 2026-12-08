@@ -1,0 +1,231 @@
+@startuml Fishdex_TDD
+
+title XenoFishing - User Story 6: Fishdex
+
+' ---------------- Composite ----------------
+package "Fishdex (Composite)" {
+  abstract class FishdexComponent <<Component>> {
+    # name : String
+    + getName() : String
+    + getCaughtCount() : int
+    + getTotalCount() : int
+    + isComplete() : boolean
+    + add(c : FishdexComponent) : void
+    + getChildren() : List<FishdexComponent>
+  }
+
+  class Fishdex <<Composite>> {
+    - zones : Map<Zone, ZoneSection>
+    + addSpecies(z : Zone, species : String) : void
+    + getSection(z : Zone) : ZoneSection
+    + registerCatch(species : String) : void
+    + isCaught(species : String) : boolean
+    + getCaught() : Map<String, Boolean>
+    + getCaughtCount() : int
+    + getTotalCount() : int
+  }
+
+  class ZoneSection <<Composite>> {
+    - zone : Zone
+    - species : List<FishdexComponent>
+    + getZone() : Zone
+    + getCaughtSpecies() : List<SpeciesEntry>
+    + getMissingSpecies() : List<SpeciesEntry>
+    + getCaughtCount() : int
+    + getTotalCount() : int
+  }
+
+  class SpeciesEntry <<Leaf>> {
+    - caught : boolean
+    + isCaught() : boolean
+    + setCaught(b : boolean) : void
+    + getDisplayName() : String
+    + getCaughtCount() : int
+    + getTotalCount() : int
+  }
+
+  enum Zone {
+    FOSSA_DELLE_NEBBIE
+    BARRIERA_DI_COBALTO
+    OCEANO_FLUORESCENTE
+    GRANDE_GOLA_BLU
+    PALAFITTA
+  }
+}
+
+' ---------------- Dialogo di Venny (Observer) ----------------
+package "Dialogo Venny (Observer)" {
+  class VennyDialogue <<Publisher>> {
+    - lines : List<String>
+    - listeners : List<DialogueListener>
+    + subscribe(l : DialogueListener) : void
+    + next() : void
+    + isFinished() : boolean
+  }
+
+  interface DialogueListener <<Subscriber>> {
+    + onDialogueEnd(d : VennyDialogue) : void
+  }
+
+  class GiveFishdexListener {
+    + onDialogueEnd(d : VennyDialogue) : void
+  }
+}
+
+' ---------------- Interfaccia Fishdex ----------------
+package "Interfaccia Fishdex" {
+  class FishdexView {
+    - fishdex : Fishdex
+    - selectedZone : Zone
+    + open() : void
+    + close() : void
+    + selectZone(z : Zone) : void
+    + getProgressLabel() : String
+    + getRows() : List<String>
+  }
+}
+
+' ---------------- Facade + Memento + Builder (estensioni) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + startFishdexDialogue(l : DialogueListener) : VennyDialogue
+    + giveFishdex() : void
+    + hasFishdex() : boolean
+    + openFishdex() : FishdexView
+  }
+}
+
+package "Partita (Memento)" {
+  class Game <<Originator>> {
+    - fishdexOwned : boolean
+    + hasFishdex() : boolean
+    + setFishdexOwned(b : boolean) : void
+    + getFishdex() : Fishdex
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+  class SaveManager <<Caretaker>> {
+    + save(m : GameMemento) : void
+  }
+}
+
+package "Builder" {
+  class NewGameDirector <<Director>> {
+    + construct(b : GameBuilder) : void
+    - buildFishdex() : Fishdex
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #6" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class FishdexTest <<TestCase>> {
+    - fishdex : Fishdex
+    # setUp() : void
+    + testEveryZoneHasSection()
+    + testNewFishdexHasNothingCaught()
+    + testRegisterCatchMarksSpecies()
+    + testCountsPerZone()
+    + testTotalIsSumOfZones()
+    + testZoneCompleteWhenAllCaught()
+  }
+
+  class FishdexViewTest <<TestCase>> {
+    - view : FishdexView
+    # setUp() : void
+    + testCaughtSpeciesShowName()
+    + testMissingSpeciesShowUnknown()
+    + testSelectZoneShowsOnlyThatZone()
+    + testProgressLabel()
+  }
+
+  class FishdexFacadeTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : MemoryStorage
+    # setUp() : void
+    # tearDown() : void
+    + testNewGameHasNoFishdex()
+    + testDialogueEndGivesFishdex()
+    + testFishdexIsSaved()
+    + testContinueKeepsFishdex()
+    + testCannotOpenFishdexBeforeVenny()
+  }
+
+  class MemoryStorage <<Fake>>
+
+  class FishdexTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Composite
+FishdexComponent <|-- Fishdex
+FishdexComponent <|-- ZoneSection
+FishdexComponent <|-- SpeciesEntry
+Fishdex *-- ZoneSection
+ZoneSection o-- "*" FishdexComponent : species
+ZoneSection --> Zone
+
+' Observer
+VennyDialogue o-- DialogueListener : notifica
+DialogueListener <|.. GiveFishdexListener
+GiveFishdexListener ..> GameFacade : giveFishdex()
+
+' View
+FishdexView --> Fishdex
+FishdexView ..> ZoneSection : getCaughtSpecies()\ngetMissingSpecies()
+
+' Facade / Memento / Builder
+GameFacade ..> VennyDialogue : <<creates>>
+GameFacade ..> FishdexView : <<creates>>
+GameFacade --> Game : currentGame
+GameFacade --> SaveManager
+Game *-- Fishdex
+NewGameDirector ..> Fishdex : costruisce le\nsezioni per zona
+
+' Test
+TestCase <|-- FishdexTest
+TestCase <|-- FishdexViewTest
+TestCase <|-- FishdexFacadeTest
+FishdexTest ..> Fishdex
+FishdexViewTest ..> FishdexView
+FishdexFacadeTest ..> GameFacade
+FishdexFacadeTest ..> MemoryStorage
+FishdexTestSuite o-- FishdexTest
+FishdexTestSuite o-- FishdexViewTest
+FishdexTestSuite o-- FishdexFacadeTest
+
+note right of FishdexComponent
+  Composite: Fishdex, ZoneSection e
+  SpeciesEntry rispondono allo stesso modo
+  a getCaughtCount() / getTotalCount().
+end note
+
+note bottom of Game
+  Memento: lo stato salvato si estende con
+  ";fishdexOwned=true". Il campo fishdex
+  resta "nome:1|nome:0": la zona di ogni
+  specie e' fissa e viene ricostruita
+  dal Director.
+end note
+
+note top of FishdexTestSuite
+  Criteri di accettazione story #6:
+  - a inizio partita il giocatore non ha il Fishdex
+  - al termine del dialogo Capitan Venny
+    consegna il Fishdex
+  - il Fishdex ha una sezione per ogni zona
+  - per ogni zona mostra le specie pescate (nome)
+    e quelle mancanti ("???")
+  - per ogni zona e in totale mostra il
+    progresso (pescate / totali)
+  - il possesso del Fishdex viene salvato
+    e resta dopo "Continua"
+end note
+
+@enduml
