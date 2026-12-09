@@ -1,0 +1,40 @@
+@startuml sd_Continue
+mainframe sd Continue
+hide footbox
+
+skinparam dpi 300
+skinparam backgroundColor #F5ECEE
+skinparam sequence {
+  ArrowColor Black
+  LifeLineBorderColor Black
+  ParticipantBorderColor Black
+  ParticipantBackgroundColor White
+  BoxBorderColor Black
+  GroupBorderColor Black
+  GroupBackgroundColor White
+}
+
+participant ":GameFacade" as Facade
+participant ":SaveManager" as SaveMgr
+participant ":StorageStrategy" as Storage
+participant ":Game" as Game
+
+activate Facade
+
+Facade -> SaveMgr : load()
+activate SaveMgr
+SaveMgr -> Storage : read()
+activate Storage
+deactivate Storage
+deactivate SaveMgr
+
+Facade -> Game : new Game()
+activate Game
+deactivate Game
+
+Facade -> Game : restore(memento)
+activate Game
+deactivate Game
+
+deactivate Facade
+@enduml

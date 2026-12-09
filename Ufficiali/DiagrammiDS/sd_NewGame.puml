@@ -1,0 +1,70 @@
+@startuml sd_NewGame
+mainframe sd NewGame
+hide footbox
+
+skinparam dpi 300
+skinparam backgroundColor #F5ECEE
+skinparam sequence {
+  ArrowColor Black
+  LifeLineBorderColor Black
+  ParticipantBorderColor Black
+  ParticipantBackgroundColor White
+  BoxBorderColor Black
+  GroupBorderColor Black
+  GroupBackgroundColor White
+}
+
+participant ":GameFacade" as Facade
+participant ":NewGameDirector" as Director
+participant ":StarterGameBuilder" as Builder
+participant ":Game" as Game
+participant ":SaveManager" as SaveMgr
+participant ":StorageStrategy" as Storage
+
+activate Facade
+
+Facade -> Director : construct(builder)
+activate Director
+
+Director -> Builder : reset()
+activate Builder
+Builder -> Game : new Game()
+activate Game
+deactivate Game
+deactivate Builder
+
+Director -> Builder : setZone(PALAFITTA)
+activate Builder
+deactivate Builder
+
+Director -> Builder : setFishdex(fishdex)
+activate Builder
+deactivate Builder
+
+Director -> Builder : setInventory(inventory)
+activate Builder
+deactivate Builder
+
+Director -> Builder : setLevel(0)
+activate Builder
+deactivate Builder
+
+deactivate Director
+
+Facade -> Builder : getResult()
+activate Builder
+deactivate Builder
+
+Facade -> Game : createMemento()
+activate Game
+deactivate Game
+
+Facade -> SaveMgr : save(memento)
+activate SaveMgr
+SaveMgr -> Storage : write(memento)
+activate Storage
+deactivate Storage
+deactivate SaveMgr
+
+deactivate Facade
+@enduml

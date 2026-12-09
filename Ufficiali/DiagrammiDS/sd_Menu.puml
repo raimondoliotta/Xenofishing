@@ -1,0 +1,80 @@
+@startuml sd_Menu_aggiornato
+mainframe sd Menu
+hide footbox
+
+skinparam dpi 300
+skinparam backgroundColor #F5ECEE
+skinparam sequence {
+  ArrowColor Black
+  LifeLineBorderColor Black
+  ParticipantBorderColor Black
+  ParticipantBackgroundColor White
+  BoxBorderColor Black
+  GroupBorderColor Black
+  GroupBackgroundColor White
+}
+
+participant ":MainMenu" as Menu
+participant ":Button" as Btn
+participant ":NewGameListener" as NewL
+participant ":ContinueListener" as ContL
+participant ":ExitListener" as ExitL
+participant ":GameFacade" as Facade
+
+activate Menu
+Menu -> Menu : refresh()
+activate Menu
+Menu -> Facade : hasExistingSave()
+activate Facade
+deactivate Facade
+Menu -> Btn : setEnabled(exists)
+activate Btn
+deactivate Btn
+deactivate Menu
+
+alt New Game
+  Menu -> Btn : click()
+  activate Btn
+  Btn -> NewL : update(this)
+  activate NewL
+  NewL -> Facade : hasExistingSave()
+  activate Facade
+  deactivate Facade
+
+  opt esiste
+    NewL -> Menu : showOverwriteConfirm()
+    activate Menu
+    deactivate Menu
+  end
+
+  NewL -> Facade : newGame()
+  activate Facade
+  deactivate Facade
+  deactivate NewL
+  deactivate Btn
+else Continua
+  Menu -> Btn : click()
+  activate Btn
+  Btn -> ContL : update(this)
+  activate ContL
+  ContL -> Facade : continueGame()
+  activate Facade
+  deactivate Facade
+  deactivate ContL
+  deactivate Btn
+else Esci
+  Menu -> Btn : click()
+  activate Btn
+  Btn -> ExitL : update(this)
+  activate ExitL
+  ExitL -> Menu : showExitConfirm()
+  activate Menu
+  deactivate Menu
+  ExitL -> Facade : exitGame()
+  activate Facade
+  deactivate Facade
+  deactivate ExitL
+  deactivate Btn
+end
+deactivate Menu
+@enduml

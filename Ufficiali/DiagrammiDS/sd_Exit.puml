@@ -1,0 +1,43 @@
+@startuml sd_Exit
+mainframe sd Exit
+hide footbox
+
+skinparam dpi 300
+skinparam backgroundColor #F5ECEE
+skinparam sequence {
+  ArrowColor Black
+  LifeLineBorderColor Black
+  ParticipantBorderColor Black
+  ParticipantBackgroundColor White
+  BoxBorderColor Black
+  GroupBorderColor Black
+  GroupBackgroundColor White
+}
+
+participant ":GameFacade" as Facade
+participant ":Game" as Game
+participant ":SaveManager" as SaveMgr
+participant ":StorageStrategy" as Storage
+participant ":ExitHandler" as ExitH
+
+activate Facade
+
+opt partita in corso
+  Facade -> Game : createMemento()
+  activate Game
+  deactivate Game
+
+  Facade -> SaveMgr : save(memento)
+  activate SaveMgr
+  SaveMgr -> Storage : write(memento)
+  activate Storage
+  deactivate Storage
+  deactivate SaveMgr
+end
+
+Facade -> ExitH : exit()
+activate ExitH
+deactivate ExitH
+
+deactivate Facade
+@enduml
