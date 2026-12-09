@@ -1,0 +1,144 @@
+@startuml PauseGame_TDD
+
+title XenoFishing - Pausa (US-05)
+
+' ---------------- Observer ----------------
+package "Menu Pausa (Observer)" {
+  class PauseMenu {
+    - pauseButton : Button
+    - resumeButton : Button
+    + show() : void
+    + hide() : void
+  }
+
+  class Button <<Publisher>> {
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+  }
+
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+
+  class PauseListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+
+  class ResumeListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+}
+
+' ---------------- Facade + Singleton ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + pauseGame() : void
+    + resumeGame() : void
+    + isPaused() : boolean
+  }
+}
+
+' ---------------- Partita + State ----------------
+package "Partita (State)" {
+  class Game <<Context>> {
+    - currentState : GameState
+    + setState(s : GameState) : void
+    + pause() : void
+    + resume() : void
+    + isPaused() : boolean
+  }
+
+  interface GameState <<State>> {
+    + pause(g : Game) : void
+    + resume(g : Game) : void
+    + isPaused() : boolean
+  }
+
+  class PlayingState <<ConcreteState>> {
+    + pause(g : Game) : void
+    + resume(g : Game) : void
+    + isPaused() : boolean
+  }
+
+  class PausedState <<ConcreteState>> {
+    + pause(g : Game) : void
+    + resume(g : Game) : void
+    + isPaused() : boolean
+  }
+}
+
+' ---------------- Test (TDD) ----------------
+package "Test JUnit - Story #5" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class PauseGameTest <<TestCase>> {
+    - facade : GameFacade
+    # setUp() : void
+    # tearDown() : void
+    + testInitialStateIsPlaying()
+    + testPauseChangesStateToPaused()
+    + testResumeChangesStateToPlaying()
+    + testPausePreservesGameProgress()
+    + testPauseWithoutCurrentGameDoesNotFail()
+  }
+
+  class PauseMenuTest <<TestCase>> {
+    - pauseMenu : PauseMenu
+    - facade : GameFacade
+    # setUp() : void
+    # tearDown() : void
+    + testPauseMenuHasPauseAndResumeButtons()
+    + testClickPauseNotifiesListener()
+    + testClickResumeNotifiesListener()
+  }
+
+  class PauseTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+PauseMenu *-- Button
+Button o-- ButtonListener : notifica
+ButtonListener <|.. PauseListener
+ButtonListener <|.. ResumeListener
+PauseListener --> PauseMenu
+PauseListener --> GameFacade : pauseGame()
+ResumeListener --> PauseMenu
+ResumeListener --> GameFacade : resumeGame()
+
+' Facade
+GameFacade --> Game : currentGame
+
+' State
+Game o-- GameState : currentState
+GameState <|.. PlayingState
+GameState <|.. PausedState
+PlayingState ..> PausedState : <<transitions>>
+PausedState ..> PlayingState : <<transitions>>
+
+' Test
+TestCase <|-- PauseGameTest
+TestCase <|-- PauseMenuTest
+PauseGameTest ..> GameFacade
+PauseGameTest ..> Game
+PauseMenuTest ..> PauseMenu
+PauseMenuTest ..> GameFacade
+PauseTestSuite o-- PauseGameTest
+PauseTestSuite o-- PauseMenuTest
+
+note top of PauseTestSuite
+  Criteri di accettazione story #5:
+  - il giocatore puo' mettere in pausa in qualsiasi momento
+  - i progressi correnti restano intatti senza perdite
+  - alla ripresa il gioco torna esattamente dove era stato lasciato
+end note
+
+@enduml
