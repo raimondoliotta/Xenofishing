@@ -16,6 +16,7 @@ public class NewGameTestSuite {
         suite.addTestSuite(NewGameButtonTest.class);
         suite.addTestSuite(ContinueButtonTest.class);
         suite.addTestSuite(ExitButtonTest.class);
+        suite.addTestSuite(KeybindingsButtonTest.class);
         return suite;
     }
 

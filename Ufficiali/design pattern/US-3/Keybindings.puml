@@ -1,0 +1,116 @@
+@startuml Keybindings_TDD
+
+title XenoFishing - Comandi (US-03)
+
+' ---------------- Observer ----------------
+package "Menu (Observer)" {
+  class MainMenu {
+    + {static} KEYBINDINGS_LABEL : String = "Comandi"
+    - keybindingsButton : Button
+    - frame : JFrame
+    + showKeybindings() : void
+    + getKeybindingsButton() : Button
+  }
+
+  class Button <<Publisher>> {
+    - label : String
+    - listener : ButtonListener
+    - enabled : boolean
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+    - notifyListener() : void
+    + getLabel() : String
+  }
+
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+
+  class KeybindingsListener {
+    - menu : MainMenu
+    + update(source : Button) : void
+  }
+}
+
+' ---------------- Elenco comandi ----------------
+package "Elenco comandi" {
+  class Keybindings <<final>> {
+    - {static} COMANDI : Map<String, String>
+    - Keybindings()
+    + {static} getAll() : Map<String, String>
+  }
+}
+
+' ---------------- Facade + Singleton ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + {static} resetInstance() : void
+    + setStorage(s : StorageStrategy) : void
+    + hasExistingSave() : boolean
+  }
+}
+
+' ---------------- Test (TDD) ----------------
+package "Test JUnit - Story #3" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class KeybindingsButtonTest <<TestCase>> {
+    - menu : MainMenu
+    - facade : GameFacade
+    - keybindingsShown : boolean
+    # setUp() : void
+    # tearDown() : void
+    + testMainMenuHasKeybindingsButton()
+    + testButtonLabelIsKeybindings()
+    + testClickShowsKeybindings()
+    + testKeybindingsListNotEmpty()
+    + testKeybindingsContainsEscAndEnter()
+  }
+
+  class MemoryStorage <<Fake>>
+
+  class NewGameTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+MainMenu *-- Button : keybindingsButton
+Button o-- ButtonListener : notifica
+ButtonListener <|.. KeybindingsListener
+KeybindingsListener --> MainMenu : showKeybindings()
+
+' Elenco comandi
+MainMenu ..> Keybindings : getAll()
+
+' Facade (refresh() dei pulsanti nel costruttore del menu)
+MainMenu ..> GameFacade : hasExistingSave()
+
+' Test
+TestCase <|-- KeybindingsButtonTest
+KeybindingsButtonTest ..> MainMenu
+KeybindingsButtonTest ..> Keybindings
+KeybindingsButtonTest ..> GameFacade
+KeybindingsButtonTest ..> MemoryStorage
+NewGameTestSuite o-- KeybindingsButtonTest
+
+legend bottom
+  <b>Criteri di accettazione story #3</b>
+  - c'e' il bottone "Comandi" in basso a destra nel menu principale
+  - il click mostra l'elenco dei comandi (tasto -> azione)
+  - l'elenco contiene almeno Esc e Invio
+  - (da fare) lo stesso elenco dal menu di pausa, quando esistera' il PauseMenu
+
+  <b>Note</b>
+  - Keybindings e' l'unico punto in cui si definiscono i comandi; non dipende da Swing,
+    quindi lo stesso elenco potra' essere mostrato anche dal menu di pausa (US-05).
+  - showKeybindings() mostra un popup con una riga per comando; senza finestra (nei test) non fa nulla.
+  - Il bottone e' in basso a destra (asset Keyboardsettings.jpeg).
+endlegend
+
+@enduml

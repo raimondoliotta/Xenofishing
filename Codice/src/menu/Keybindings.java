@@ -1,0 +1,30 @@
+package menu;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Elenco dei comandi del gioco (tasto -> descrizione), mostrato dal bottone "Comandi".
+ * Indipendente da Swing, cosi' si puo' testare. Aggiungere qui i nuovi comandi.
+ */
+public final class Keybindings {
+
+    private static final Map<String, String> COMANDI;
+
+    static {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("Esc", "Salta l'intro");
+        m.put("Invio", "Avanza i dialoghi");
+        m.put("Click sinistro", "Interagisci"); // segnaposto: il gioco e' punta e clicca
+        COMANDI = Collections.unmodifiableMap(m);
+    }
+
+    private Keybindings() {
+    }
+
+    /** @return i comandi nell'ordine in cui vanno mostrati (non modificabile). */
+    public static Map<String, String> getAll() {
+        return COMANDI;
+    }
+}

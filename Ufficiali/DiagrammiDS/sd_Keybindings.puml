@@ -1,0 +1,56 @@
+@startuml sd_Keybindings
+mainframe sd Keybindings
+hide footbox
+
+skinparam dpi 300
+skinparam backgroundColor #F5ECEE
+skinparam sequence {
+  ArrowColor Black
+  LifeLineBorderColor Black
+  ParticipantBorderColor Black
+  ParticipantBackgroundColor White
+  BoxBorderColor Black
+  GroupBorderColor Black
+  GroupBackgroundColor White
+}
+
+participant ":MainMenu" as Menu
+participant "keybindingsButton\n:Button" as Btn
+participant ":KeybindingsListener" as KeyL
+participant "Keybindings" as Keys
+participant "JOptionPane" as Dialog
+
+activate Menu
+
+Menu -> Btn : click()
+activate Btn
+
+opt enabled
+  Btn -> KeyL : update(this)
+  activate KeyL
+
+  KeyL -> Menu : showKeybindings()
+  activate Menu
+
+  opt finestra aperta (frame != null)
+    Menu -> Keys : getAll()
+    activate Keys
+    Keys --> Menu : comandi
+    deactivate Keys
+
+    loop per ogni comando
+      Menu -> Menu : aggiunge riga\n(tasto, descrizione)
+    end
+
+    Menu -> Dialog : showMessageDialog(frame, elenco, "Comandi")
+    activate Dialog
+    deactivate Dialog
+  end
+
+  deactivate Menu
+  deactivate KeyL
+end
+
+deactivate Btn
+deactivate Menu
+@enduml

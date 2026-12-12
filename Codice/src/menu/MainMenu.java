@@ -7,8 +7,10 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Image;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
@@ -17,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.RescaleOp;
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 import javax.swing.Box;
@@ -44,10 +47,12 @@ public class MainMenu {
     public static final String NEW_GAME_LABEL = "Nuova partita";
     public static final String CONTINUE_LABEL = "Continua";
     public static final String EXIT_LABEL = "Esci";
+    public static final String KEYBINDINGS_LABEL = "Comandi";
 
     private final Button newGameButton;
     private final Button continueButton;
     private final Button exitButton;
+    private final Button keybindingsButton;
 
     private JFrame frame;
     private JButton continueSwingButton;
@@ -56,10 +61,12 @@ public class MainMenu {
         newGameButton = new Button(NEW_GAME_LABEL);
         continueButton = new Button(CONTINUE_LABEL);
         exitButton = new Button(EXIT_LABEL);
+        keybindingsButton = new Button(KEYBINDINGS_LABEL);
 
         newGameButton.subscribe(new NewGameListener(this));
         continueButton.subscribe(new ContinueListener(this));
         exitButton.subscribe(new ExitListener(this));
+        keybindingsButton.subscribe(new KeybindingsListener(this));
 
         refresh();
     }
@@ -87,6 +94,24 @@ public class MainMenu {
                 "Vuoi davvero uscire dal gioco?",
                 EXIT_LABEL, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         return choice == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * Mostra l'elenco dei comandi (vedi {@link Keybindings}).
+     * Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showKeybindings() {
+        if (frame == null) {
+            return;
+        }
+        StringBuilder testo = new StringBuilder("<html><table cellpadding='4'>");
+        for (Map.Entry<String, String> comando : Keybindings.getAll().entrySet()) {
+            testo.append("<tr><td><b>").append(comando.getKey()).append("</b></td><td>")
+                    .append(comando.getValue()).append("</td></tr>");
+        }
+        testo.append("</table></html>");
+        JOptionPane.showMessageDialog(frame, testo.toString(),
+                KEYBINDINGS_LABEL, JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Aggiorna lo stato dei pulsanti: "Continua" attivo solo se esiste un salvataggio. */
@@ -145,6 +170,10 @@ public class MainMenu {
         return exitButton;
     }
 
+    public Button getKeybindingsButton() {
+        return keybindingsButton;
+    }
+
     // ------------------------- parte grafica -------------------------
 
     private static final int LARGHEZZA = 1280;
@@ -152,6 +181,12 @@ public class MainMenu {
     /** Fattore di scala delle immagini dei pulsanti (864x240 -> 432x120). */
     private static final double SCALA_BOTTONI = 0.5;
     private static final int SPAZIO_BOTTONI = 20;
+    /** Distanza del bottone "Comandi" dai bordi in basso a destra. */
+    private static final int MARGINE_ANGOLO = 20;
+    /** Immagine del bottone "Comandi" (se manca si usa un pulsante testuale). */
+    private static final String IMMAGINE_COMANDI = "Keyboardsettings.jpeg";
+    /** Larghezza in pixel del bottone "Comandi" (l'immagine sorgente e' 2048x2048). */
+    private static final int LATO_COMANDI = 48;
 
     private JFrame buildFrame() {
         JFrame f = new JFrame("Xeno Fishing");
@@ -167,21 +202,42 @@ public class MainMenu {
         File cartella = Asset.trovaCartella("asset/menu");
         JPanel sfondo = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
         sfondo.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
-        sfondo.setLayout(new GridBagLayout()); // centra la colonna dei pulsanti
+        sfondo.setLayout(new GridBagLayout());
 
         JPanel colonna = new JPanel();
         colonna.setOpaque(false);
         colonna.setLayout(new BoxLayout(colonna, BoxLayout.Y_AXIS));
 
-        continueSwingButton = creaBottone(caricaImmagine(cartella, "bottone_continue.png"), continueButton);
+        continueSwingButton = creaBottone(caricaImmagine(cartella, "bottone_continue.png"),
+                SCALA_BOTTONI, continueButton);
 
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"), newGameButton));
+        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"),
+                SCALA_BOTTONI, newGameButton));
         colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
         colonna.add(continueSwingButton);
         colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_exit.png"), exitButton));
+        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_exit.png"),
+                SCALA_BOTTONI, exitButton));
 
-        sfondo.add(colonna);
+        // Colonna e bottone "Comandi" condividono l'unica cella, che occupa tutto lo sfondo:
+        // la colonna resta centrata, il bottone va nell'angolo in basso a destra.
+        GridBagConstraints cella = new GridBagConstraints();
+        cella.gridx = 0;
+        cella.gridy = 0;
+        cella.weightx = 1;
+        cella.weighty = 1;
+
+        cella.anchor = GridBagConstraints.CENTER;
+        sfondo.add(colonna, cella);
+
+        cella.anchor = GridBagConstraints.LAST_LINE_END;
+        cella.insets = new Insets(0, 0, MARGINE_ANGOLO, MARGINE_ANGOLO);
+        BufferedImage immagineComandi = caricaImmagine(cartella, IMMAGINE_COMANDI);
+        if (immagineComandi != null) {
+            immagineComandi = riduci(immagineComandi, LATO_COMANDI);
+        }
+        sfondo.add(creaBottone(immagineComandi, 1.0, keybindingsButton), cella);
+
         f.setContentPane(sfondo);
         f.pack();
         f.setLocationRelativeTo(null);
@@ -190,9 +246,9 @@ public class MainMenu {
 
     /**
      * Crea il JButton grafico che inoltra il click al Button del modello.
-     * Se l'immagine manca ripiega su un normale pulsante testuale.
+     * L'immagine viene scalata di {@code fattore}; se manca ripiega su un normale pulsante testuale.
      */
-    private JButton creaBottone(BufferedImage immagine, Button button) {
+    private JButton creaBottone(BufferedImage immagine, double fattore, Button button) {
         JButton bottone;
         if (immagine == null) {
             bottone = new JButton(button.getLabel());
@@ -201,7 +257,7 @@ public class MainMenu {
             bottone.setPreferredSize(d);
             bottone.setMaximumSize(d);
         } else {
-            BufferedImage base = scala(immagine, SCALA_BOTTONI);
+            BufferedImage base = scala(immagine, fattore);
             bottone = new JButton(new ImageIcon(base));
             bottone.setRolloverIcon(new ImageIcon(luminosita(base, 1.2f)));
             bottone.setPressedIcon(new ImageIcon(luminosita(base, 0.8f)));
@@ -280,6 +336,19 @@ public class MainMenu {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        return out;
+    }
+
+    /**
+     * Riduce di molto un'immagine grande alla larghezza data (proporzioni invariate),
+     * mediando i pixel: con riduzioni forti il nearest neighbor deformerebbe il disegno.
+     */
+    private static BufferedImage riduci(BufferedImage src, int larghezza) {
+        int altezza = (int) Math.round(src.getHeight() * (double) larghezza / src.getWidth());
+        BufferedImage out = new BufferedImage(larghezza, altezza, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(src.getScaledInstance(larghezza, altezza, Image.SCALE_AREA_AVERAGING), 0, 0, null);
         g.dispose();
         return out;
     }
