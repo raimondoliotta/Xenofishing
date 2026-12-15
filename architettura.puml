@@ -1,0 +1,30 @@
+@startuml architettura
+
+title XenoFishing - Architettura generale
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultTextAlignment center
+skinparam ArrowColor #34495E
+skinparam ArrowThickness 2
+skinparam ranksep 40
+
+skinparam rectangle {
+  RoundCorner 15
+  FontSize 14
+  BorderThickness 2
+}
+
+rectangle "<size:18><b><color:#2E86C1>Interfaccia di gioco</color></b></size>\n----\nMenu principale e menu di pausa\nIntro, dialoghi di Capitan Venny e tutorial\nSchermate delle zone, HUD e indicatori di pesca\nFishdex e inventario" as L1 #D6EAF8;line:2E86C1
+
+rectangle "<size:18><b><color:#239B56>Servizi di gestione del gioco</color></b></size>\n----\nGestione degli stati di gioco\nGestione delle missioni e della storia\nGestione delle zone e degli eventi di input" as L2 #D5F5E3;line:239B56
+
+rectangle "<size:18><b><color:#B7950B>Servizi di gameplay</color></b></size>\n----\nPesca e catture, pesci rari ed eventi casuali\nCanne, esche e catalogo delle specie\nBoss, sblocco delle zone e assemblaggio del razzo" as L3 #FCF3CF;line:B7950B
+
+rectangle "<size:18><b><color:#B03A2E>Servizi di utilità</color></b></size>\n----\nSalvataggio automatico in background\nScrittura sicura su file temporaneo\nCaricamento delle risorse e generazione casuale" as L4 #FADBD8;line:B03A2E
+
+L1 -down-> L2
+L2 -down-> L3
+L3 -down-> L4
+
+@enduml
