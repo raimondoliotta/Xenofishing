@@ -22,6 +22,7 @@ public final class SoloPesca {
             GameFacade facade = GameFacade.getInstance();
             facade.setStorage(new FileStorage(save.toString()));
             facade.newGame();
+            facade.giveFishdex(); // Qui non c'e' il dialogo con Capitan Venny.
 
             FishingPanel panel = new FishingPanel(facade);
             JFrame frame = new JFrame("Xenofishing - Solo pesca");

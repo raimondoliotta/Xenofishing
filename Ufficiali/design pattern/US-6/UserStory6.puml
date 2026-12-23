@@ -72,6 +72,32 @@ package "Dialogo Venny (Observer)" {
   }
 }
 
+' ---------------- Intro (State), estensione ----------------
+package "Intro (State)" {
+  class Intro <<Context>> {
+    - venny : VennyDialogue
+    ~ nextVenny() : void
+  }
+
+  interface IntroState <<State>> {
+    + tick(i : Intro) : void
+    + enter(i : Intro) : void
+    + skip(i : Intro) : void
+  }
+
+  class VennyState <<ConcreteState>> {
+    + tick(i : Intro) : void
+    + enter(i : Intro) : void
+    + skip(i : Intro) : void
+  }
+}
+
+package "Menu (Observer)" {
+  class ContinueListener {
+    + update(source : Button) : void
+  }
+}
+
 ' ---------------- Interfaccia Fishdex ----------------
 package "Interfaccia Fishdex" {
   class FishdexView {
@@ -88,6 +114,8 @@ package "Interfaccia Fishdex" {
 ' ---------------- Facade + Memento + Builder (estensioni) ----------------
 package "Facade (Singleton)" {
   class GameFacade <<Singleton>> {
+    + startIntro(l : IntroListener) : Intro
+    + resumeIntro(l : IntroListener) : Intro
     + startFishdexDialogue(l : DialogueListener) : VennyDialogue
     + giveFishdex() : void
     + hasFishdex() : boolean
@@ -157,6 +185,16 @@ package "Test JUnit - Story #6" {
     + testCannotOpenFishdexBeforeVenny()
   }
 
+  class FishdexPanelTest <<TestCase>> {
+    - facade : GameFacade
+    - panel : FishingPanel
+    # setUp() : void
+    # tearDown() : void
+    + testKeyDoesNothingBeforeVenny()
+    + testFishdexPausesFishingAndCloses()
+    + testFishdexRespectsExistingPause()
+  }
+
   class MemoryStorage <<Fake>>
 
   class FishdexTestSuite <<TestSuite>> {
@@ -178,6 +216,14 @@ VennyDialogue o-- DialogueListener : notifica
 DialogueListener <|.. GiveFishdexListener
 GiveFishdexListener ..> GameFacade : giveFishdex()
 
+' State (intro)
+Intro o-- IntroState : stato
+IntroState <|.. VennyState
+VennyState ..> Intro : nextVenny()
+Intro --> VennyDialogue : next()
+GameFacade ..> Intro : <<creates>>
+ContinueListener ..> GameFacade : resumeIntro() se\n!hasFishdex()
+
 ' View
 FishdexView --> Fishdex
 FishdexView ..> ZoneSection : getCaughtSpecies()\ngetMissingSpecies()
@@ -194,18 +240,27 @@ NewGameDirector ..> Fishdex : costruisce le sezioni\nper le 4 zone di pesca
 TestCase <|-- FishdexTest
 TestCase <|-- FishdexViewTest
 TestCase <|-- FishdexFacadeTest
+TestCase <|-- FishdexPanelTest
 FishdexTest ..> Fishdex
 FishdexViewTest ..> FishdexView
 FishdexFacadeTest ..> GameFacade
+FishdexPanelTest ..> GameFacade
 FishdexFacadeTest ..> MemoryStorage
 FishdexTestSuite o-- FishdexTest
 FishdexTestSuite o-- FishdexViewTest
 FishdexTestSuite o-- FishdexFacadeTest
+FishdexTestSuite o-- FishdexPanelTest
 
 note right of FishdexComponent
   Composite: Fishdex, ZoneSection e
   SpeciesEntry rispondono allo stesso modo
   a getCaughtCount() / getTotalCount().
+end note
+
+note bottom of VennyState
+  Il dialogo di Venny e' l'ultima fase dell'intro.
+  Se il gioco viene chiuso prima della fine,
+  "Continua" lo ripropone con resumeIntro().
 end note
 
 note bottom of Game

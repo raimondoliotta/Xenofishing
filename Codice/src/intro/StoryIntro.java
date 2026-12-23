@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dialogo.VennyDialogue;
 import risorse.Asset;
 
 /** Factory: crea l'intro della storia leggendo le immagini da asset/intro. */
@@ -15,15 +16,16 @@ public final class StoryIntro {
     public static final String CARTELLA = "asset/intro";
     public static final String PREFISSO_SCHERMATE = "schermata_intro_";
     public static final String PREFISSO_DIALOGHI = "dialogo_mare_";
+    public static final String PREFISSO_VENNY = "dialogo_palafitta_";
 
     private static final Pattern NUMERO = Pattern.compile("(\\d+)\\.png$");
 
     private StoryIntro() {
     }
 
-    /** Crea l'intro dalla cartella asset/intro del progetto (vuota se non esiste). */
-    public static Intro create() {
-        return create(Asset.trovaCartella(CARTELLA));
+    /** Crea l'intro dalla cartella asset/intro, con il dialogo finale di Venny indicato. */
+    public static Intro create(VennyDialogue venny) {
+        return create(Asset.trovaCartella(CARTELLA), venny);
     }
 
     /**
@@ -31,13 +33,27 @@ public final class StoryIntro {
      * (es. dialogo_mare_08 viene prima di dialogo_mare_11).
      */
     public static Intro create(File cartella) {
-        List<String> dialoghi = immagini(cartella, PREFISSO_DIALOGHI);
+        return create(cartella, new VennyDialogue(tavoleVenny(cartella)));
+    }
+
+    private static Intro create(File cartella, VennyDialogue venny) {
+        return new Intro(immagini(cartella, PREFISSO_SCHERMATE),
+                immagini(cartella, PREFISSO_DIALOGHI), venny);
+    }
+
+    /** @return le tavole del dialogo sulla palafitta, in cui Venny consegna il Fishdex. */
+    public static List<String> tavoleVenny() {
+        return tavoleVenny(Asset.trovaCartella(CARTELLA));
+    }
+
+    private static List<String> tavoleVenny(File cartella) {
+        List<String> tavole = new ArrayList<>();
         // La tavola 7 spiega i tre centri su cinque. La 8 descrive regole non ancora attive.
-        for (String path : immagini(cartella, "dialogo_palafitta_")) {
+        for (String path : immagini(cartella, PREFISSO_VENNY)) {
             int index = numero(new File(path));
-            if (index != 8) dialoghi.add(path);
+            if (index != 8) tavole.add(path);
         }
-        return new Intro(immagini(cartella, PREFISSO_SCHERMATE), dialoghi);
+        return tavole;
     }
 
     private static List<String> immagini(File cartella, String prefisso) {

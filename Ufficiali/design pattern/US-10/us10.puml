@@ -6,7 +6,7 @@ title XenoFishing - User Story 10: Registrazione automatica nel Fishdex
 package "Cattura (Observer)" {
   class FishingSession <<Publisher>> {
     - zone : Zone
-    - listeners : List<CatchListener>
+    - listeners : Set<CatchListener>
     + subscribe(l : CatchListener) : void
     + unsubscribe(l : CatchListener) : void
     + catchFish(species : String) : void
@@ -34,6 +34,7 @@ package "Cattura (Observer)" {
     - lastMessage : String
     + showNewSpecies(species : String) : void
     + getLastMessage() : String
+    + clear() : void
   }
 }
 

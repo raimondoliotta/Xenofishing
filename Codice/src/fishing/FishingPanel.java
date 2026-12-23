@@ -11,6 +11,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 import javax.swing.AbstractAction;
@@ -21,6 +22,8 @@ import javax.swing.Timer;
 import facade.GameFacade;
 import menu.PauseKeys;
 import menu.PauseMenu;
+import fishdex.FishdexView;
+import partita.FishdexComponent;
 import partita.Zone;
 
 /** Gli input e il disegno sono serializzati sul thread di Swing. */
@@ -40,8 +43,9 @@ public final class FishingPanel extends JPanel {
     private final Zone zone;
     private boolean pressed;
     private boolean mapOpen;
-    private boolean resumeAfterMap;
-    private boolean newSpecies;
+    private FishdexView fishdex;
+    private boolean resumeAfterClose;
+    private final NewSpeciesNotifier notifier = new NewSpeciesNotifier();
     private boolean saveFailed;
     private long castTime;
     private long catchTime;
@@ -66,7 +70,7 @@ public final class FishingPanel extends JPanel {
         this.waitMs = waitMs;
         this.pauseMenu = pauseMenu;
         scene = new FishingScene();
-        minigame = facade.openMinigame(clock, species -> newSpecies = true);
+        minigame = facade.openMinigame(clock, notifier);
         zone = facade.getCurrentGame().getZone();
         setPreferredSize(new Dimension(1280, 720));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -77,7 +81,11 @@ public final class FishingPanel extends JPanel {
                 pressed = true;
                 int x = e.getX() * WIDTH_PX / getWidth();
                 int y = e.getY() * HEIGHT_PX / getHeight();
-                if (mapOpen || FishingScene.MAP_BUTTON.contains(x, y)) {
+                if (isFishdexOpen()) {
+                    clickFishdex(x, y);
+                } else if (facade.hasFishdex() && !mapOpen && FishingScene.FISHDEX_BUTTON.contains(x, y)) {
+                    toggleFishdex();
+                } else if (mapOpen || FishingScene.MAP_BUTTON.contains(x, y)) {
                     toggleMap();
                 } else if (PAUSE_BUTTON.contains(x, y)) {
                     togglePause();
@@ -97,10 +105,10 @@ public final class FishingPanel extends JPanel {
         getActionMap().put("map", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) { toggleMap(); }
         });
-        // Tasti fissi della pausa (US-18). Con la mappa aperta vale solo M, come prima.
-        PauseKeys.bind(this, () -> {
-            if (!mapOpen) pauseMenu.keyPressed();
-        }, pauseMenu::keyReleased);
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released P"), "pause");
+        getActionMap().put("pause", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { togglePause(); }
+        });
     }
 
     public void onFrame() {
@@ -117,20 +125,55 @@ public final class FishingPanel extends JPanel {
     }
 
     private void toggleMap() {
-        if (mapOpen) {
-            if (resumeAfterMap) facade.resumeGame();
-        } else {
-            resumeAfterMap = !facade.isPaused();
-            facade.pauseGame();
-        }
+        if (isFishdexOpen()) return;
+        if (mapOpen) resumeAfterScreen();
+        else pauseForScreen();
         mapOpen = !mapOpen;
         repaint();
+    }
+
+    private void toggleFishdex() {
+        if (mapOpen) return;
+        if (isFishdexOpen()) {
+            fishdex.close();
+            resumeAfterScreen();
+        } else {
+            fishdex = facade.openFishdex();
+            if (fishdex == null) return; // Capitan Venny non l'ha ancora consegnato.
+            pauseForScreen();
+        }
+        repaint();
+    }
+
+    private boolean isFishdexOpen() { return fishdex != null && fishdex.isOpen(); }
+
+    private void clickFishdex(int x, int y) {
+        if (FishingScene.CLOSE_FISHDEX.contains(x, y)) {
+            toggleFishdex();
+            return;
+        }
+        List<Zone> zones = fishdex.getZones();
+        for (int i = 0; i < zones.size(); i++) {
+            if (FishingScene.fishdexTab(i).contains(x, y)) fishdex.selectZone(zones.get(i));
+        }
+        repaint();
+    }
+
+    // Mappa e Fishdex fermano la pesca e, alla chiusura, rispettano una pausa gia' attiva.
+    private void pauseForScreen() {
+        resumeAfterClose = !facade.isPaused();
+        facade.pauseGame();
+    }
+
+    private void resumeAfterScreen() {
+        if (resumeAfterClose) facade.resumeGame();
     }
 
     // La targhetta in alto a destra e i tasti P/Esc usano lo stesso pulsante del menu di pausa.
     private void togglePause() {
         if (mapOpen) return;
-        pauseMenu.getPauseButton().click();
+        if (facade.isPaused()) facade.resumeGame();
+        else facade.pauseGame();
         repaint();
     }
 
@@ -139,9 +182,9 @@ public final class FishingPanel extends JPanel {
         if (minigame.isShowingCatch()) {
             minigame.dismissCatch();
         } else if (minigame.canCast()) {
-            newSpecies = false;
+            notifier.clear();
             saveFailed = false;
-            minigame.cast(speciesFor(zone), waitMs.getAsInt());
+            minigame.cast(nextSpecies(), waitMs.getAsInt());
         } else if (minigame.isCasting()) {
             castTime = minigame.nowMs();
             minigame.pull();
@@ -157,15 +200,10 @@ public final class FishingPanel extends JPanel {
         repaint();
     }
 
-    // Una specie per zona finché non viene introdotto il catalogo della US-09.
-    private static String speciesFor(Zone zone) {
-        return switch (zone) {
-            case FOSSA_DELLE_NEBBIE -> "Pesce lanterna";
-            case BARRIERA_DI_COBALTO -> "Persico di cobalto";
-            case OCEANO_FLUORESCENTE -> "Razza fluorescente";
-            case GRANDE_GOLA_BLU -> "Abissale blu";
-            case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
-        };
+    // Si pescano solo le specie del catalogo: ogni riga del Fishdex si può completare.
+    private String nextSpecies() {
+        List<FishdexComponent> species = facade.getCurrentGame().getFishdex().getSection(zone).getChildren();
+        return species.get(ThreadLocalRandom.current().nextInt(species.size())).getName();
     }
 
     public FishingMinigame getMinigame() { return minigame; }
@@ -184,10 +222,11 @@ public final class FishingPanel extends JPanel {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (mapOpen) {
+        if (mapOpen || isFishdexOpen()) {
             Graphics2D map = (Graphics2D) graphics.create();
             map.scale(getWidth() / (double) WIDTH_PX, getHeight() / (double) HEIGHT_PX);
-            scene.drawMap(map, zone);
+            if (mapOpen) scene.drawMap(map, zone);
+            else scene.drawFishdex(map, fishdex);
             map.dispose();
             return;
         }
@@ -201,7 +240,7 @@ public final class FishingPanel extends JPanel {
         FishingResult result = minigame.result().orElse(null);
         scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
                 result, minigame.isStriking());
-        scene.drawHud(g, zone, minigame, result, newSpecies, saveFailed);
+        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), saveFailed, facade.hasFishdex());
         g.dispose();
 
         Graphics2D output = (Graphics2D) graphics.create();

@@ -11,7 +11,11 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Locale;
 import javax.imageio.ImageIO;
+import fishdex.FishdexView;
+import partita.SpeciesEntry;
 import partita.Zone;
 import risorse.Asset;
 
@@ -31,6 +35,9 @@ final class FishingScene {
     private static final int FLOAT_X = 330;
     private static final int FLOAT_Y = 163;
     static final Rectangle MAP_BUTTON = new Rectangle(303, 9, 80, 21);
+    static final Rectangle FISHDEX_BUTTON = new Rectangle(383, 35, 87, 21);
+    static final Rectangle CLOSE_FISHDEX = new Rectangle(165, 230, 150, 22);
+    private static final int FISHDEX_ROWS = 8;
     private final BufferedImage background;
     private final BufferedImage chart;
     private final BufferedImage boat = new BufferedImage(132, 112, BufferedImage.TYPE_INT_ARGB);
@@ -68,6 +75,44 @@ final class FishingScene {
         g.translate(-stop.x, -stop.y);
         plaque(g, 150, 227, 180, 22);
         text(g, "M   TORNA ALLA PESCA", 240, 242, SMALL, CREAM);
+    }
+
+    static Rectangle fishdexTab(int index) {
+        return new Rectangle(28 + index * 107, 42, 103, 21);
+    }
+
+    void drawFishdex(Graphics2D g, FishdexView view) {
+        g.drawImage(background, 0, 0, 480, 270, null);
+        plaque(g, 16, 10, 448, 250);
+        text(g, "FISHDEX", 240, 32, LARGE, GOLD);
+        List<Zone> zones = view.getZones();
+        for (int i = 0; i < zones.size(); i++) {
+            Rectangle tab = fishdexTab(i);
+            plaque(g, tab.x, tab.y, tab.width, tab.height);
+            String label = switch (zones.get(i)) {
+                case FOSSA_DELLE_NEBBIE -> "FOSSA";
+                case BARRIERA_DI_COBALTO -> "BARRIERA";
+                case OCEANO_FLUORESCENTE -> "OCEANO";
+                case GRANDE_GOLA_BLU -> "GOLA BLU";
+                case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
+            };
+            boolean selected = zones.get(i) == view.getSelectedZone();
+            text(g, label, tab.x + tab.width / 2, tab.y + 14, SMALL, selected ? GREEN : CREAM);
+        }
+        text(g, view.getSelectedZone().getDisplayName().toUpperCase(Locale.ROOT), 240, 83, SMALL, GOLD);
+        // Una colonna centrata, due se le specie della zona non ci stanno.
+        List<String> rows = view.getRows();
+        int columns = rows.size() > FISHDEX_ROWS ? 2 : 1;
+        int perColumn = Math.max(FISHDEX_ROWS, (rows.size() + 1) / 2);
+        int step = 16 * FISHDEX_ROWS / perColumn;
+        for (int i = 0; i < rows.size(); i++) {
+            int center = columns == 1 ? 240 : 134 + i / perColumn * 212;
+            boolean missing = rows.get(i).equals(SpeciesEntry.UNKNOWN);
+            text(g, rows.get(i), center, 102 + i % perColumn * step, SMALL, missing ? CORAL : GREEN);
+        }
+        text(g, view.getProgressLabel(), 240, 224, SMALL, CREAM);
+        plaque(g, CLOSE_FISHDEX.x, CLOSE_FISHDEX.y, CLOSE_FISHDEX.width, CLOSE_FISHDEX.height);
+        text(g, "F   CHIUDI", 240, CLOSE_FISHDEX.y + 15, SMALL, CREAM);
     }
 
     void drawSea(Graphics2D g, long now) {
@@ -274,14 +319,8 @@ final class FishingScene {
     }
 
     void drawHud(Graphics2D g, Zone zone, FishingMinigame game, FishingResult result,
-                 boolean newSpecies, boolean saveFailed) {
-        String name = switch (zone) {
-            case FOSSA_DELLE_NEBBIE -> "FOSSA DELLE NEBBIE SOTTOMARINE";
-            case BARRIERA_DI_COBALTO -> "BARRIERA DI COBALTO";
-            case OCEANO_FLUORESCENTE -> "OCEANO FLUORESCENTE";
-            case GRANDE_GOLA_BLU -> "GRANDE GOLA BLU";
-            case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
-        };
+                 String newSpecies, boolean saveFailed, boolean fishdexOwned) {
+        String name = zone.getDisplayName().toUpperCase(Locale.ROOT);
         int width = g.getFontMetrics(SMALL).stringWidth(name) + 22;
         plaque(g, 10, 9, width, 21);
         text(g, name, 10 + width / 2, 23, SMALL, GOLD);
@@ -290,6 +329,10 @@ final class FishingScene {
         Rectangle pause = FishingPanel.PAUSE_BUTTON;
         plaque(g, pause.x, pause.y, pause.width, pause.height);
         text(g, game.isPaused() ? "RIPRENDI" : "P  PAUSA", 430, 23, SMALL, CREAM);
+        if (fishdexOwned) {
+            plaque(g, FISHDEX_BUTTON.x, FISHDEX_BUTTON.y, FISHDEX_BUTTON.width, FISHDEX_BUTTON.height);
+            text(g, "F  FISHDEX", FISHDEX_BUTTON.x + FISHDEX_BUTTON.width / 2, FISHDEX_BUTTON.y + 14, SMALL, CREAM);
+        }
 
         if (game.isPaused()) {
             g.setColor(new Color(12, 14, 33, 155));
@@ -384,7 +427,7 @@ final class FishingScene {
     }
 
     private static void showResult(Graphics2D g, FishingResult result, FishingMinigame game,
-                                   boolean newSpecies, boolean saveFailed) {
+                                   String newSpecies, boolean saveFailed) {
         String score = game.attempts() == 0 ? "" : game.hits() + " su " + game.attempts() + "   ";
         String retry = score + "[ Clicca qui per rilanciare ]";
         switch (result) {
@@ -392,7 +435,7 @@ final class FishingScene {
             case TOO_EARLY -> prompt(g, "TROPPO PRESTO!", CORAL, retry);
             case TOO_LATE -> prompt(g, "TROPPO TARDI!", CORAL, retry);
             case CAUGHT -> {
-                String title = (newSpecies ? "Nuova specie!  " : "Cattura!  ") + game.species();
+                String title = newSpecies.isEmpty() ? "Cattura!  " + game.species() : newSpecies;
                 String hint = saveFailed ? "Errore salvataggio. Clic per chiudere" : score + "[ Clic per chiudere ]";
                 prompt(g, title, GREEN, hint);
             }

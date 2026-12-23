@@ -19,6 +19,7 @@ public final class Keybindings {
         m.put("Click sinistro", "Avvia e ferma il lancio. Poi centra il verde 3 volte su 5.");
         m.put("P", "Apri e chiudi il menu di pausa");
         m.put("M", "Apri o chiudi la mappa");
+        m.put("F", "Apri o chiudi il Fishdex");
         COMANDI = Collections.unmodifiableMap(m);
     }
 

@@ -1,9 +1,15 @@
 package facade;
 
+import java.util.List;
+
 import builder.NewGameDirector;
 import builder.StarterGameBuilder;
 import chiusura.ExitHandler;
 import chiusura.SystemExitHandler;
+import dialogo.DialogueListener;
+import dialogo.GiveFishdexListener;
+import dialogo.VennyDialogue;
+import fishdex.FishdexView;
 import fishing.FishdexRegistrationListener;
 import fishing.FishingMinigame;
 import fishing.FishingSession;
@@ -55,19 +61,65 @@ public final class GameFacade {
 
     /** Crea una nuova partita, la rende corrente e la salva subito. */
     public Game newGame() {
-        StarterGameBuilder builder = new StarterGameBuilder();
-        director.construct(builder);
         endFishing();
-        currentGame = builder.getResult();
+        currentGame = buildGame();
         saveManager.save(currentGame.createMemento());
         return currentGame;
     }
 
-    /** Crea l'intro della nuova partita e iscrive chi va avvisato quando finisce. */
+    private Game buildGame() {
+        StarterGameBuilder builder = new StarterGameBuilder();
+        director.construct(builder);
+        return builder.getResult();
+    }
+
+    /**
+     * Crea l'intro della nuova partita e iscrive chi va avvisato quando finisce.
+     * Termina con il dialogo in cui Capitan Venny consegna il Fishdex.
+     */
     public Intro startIntro(IntroListener l) {
-        Intro intro = StoryIntro.create();
+        Intro intro = StoryIntro.create(startFishdexDialogue(new GiveFishdexListener()));
         intro.subscribe(l);
         return intro;
+    }
+
+    /** Come startIntro, ma solo con il dialogo di Venny: per chi ha chiuso il gioco prima della fine. */
+    public Intro resumeIntro(IntroListener l) {
+        Intro intro = new Intro(List.of(), List.of(), startFishdexDialogue(new GiveFishdexListener()));
+        intro.subscribe(l);
+        return intro;
+    }
+
+    /** Crea il dialogo di Capitan Venny e iscrive chi va avvisato quando finisce. */
+    public VennyDialogue startFishdexDialogue(DialogueListener l) {
+        VennyDialogue dialogue = new VennyDialogue(StoryIntro.tavoleVenny());
+        dialogue.subscribe(l);
+        return dialogue;
+    }
+
+    /** Consegna il Fishdex al giocatore e salva. */
+    public void giveFishdex() {
+        if (currentGame == null || currentGame.hasFishdex()) return;
+        currentGame.setFishdexOwned(true);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.setFishdexOwned(false);
+            throw failure;
+        }
+    }
+
+    public boolean hasFishdex() {
+        return currentGame != null && currentGame.hasFishdex();
+    }
+
+    /** Apre il Fishdex sulla zona corrente; null se Capitan Venny non l'ha ancora consegnato. */
+    public FishdexView openFishdex() {
+        if (!hasFishdex()) return null;
+        FishdexView view = new FishdexView(currentGame.getFishdex());
+        if (currentGame.getZone() != Zone.PALAFITTA) view.selectZone(currentGame.getZone());
+        view.open();
+        return view;
     }
 
     /** Carica l'ultimo salvataggio e lo rende partita corrente; null se non esiste. */
@@ -76,7 +128,7 @@ public final class GameFacade {
         if (memento == null) {
             return null;
         }
-        Game game = new Game();
+        Game game = buildGame(); // il catalogo del Fishdex non e' nel salvataggio
         game.restore(memento);
         endFishing();
         currentGame = game;
