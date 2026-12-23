@@ -4,7 +4,13 @@ import builder.NewGameDirector;
 import builder.StarterGameBuilder;
 import chiusura.ExitHandler;
 import chiusura.SystemExitHandler;
+import fishing.FishdexRegistrationListener;
+import fishing.FishingMinigame;
+import fishing.FishingSession;
+import fishing.GameClock;
+import fishing.NewSpeciesNotifier;
 import intro.Intro;
+import partita.Zone;
 import intro.IntroListener;
 import intro.StoryIntro;
 import partita.Game;
@@ -21,6 +27,8 @@ public final class GameFacade {
     private final NewGameDirector director;
     private SaveManager saveManager;
     private Game currentGame;
+    private FishingMinigame fishing;
+    private FishingSession activeSession;
     private ExitHandler exitHandler;
 
     private GameFacade() {
@@ -49,6 +57,7 @@ public final class GameFacade {
     public Game newGame() {
         StarterGameBuilder builder = new StarterGameBuilder();
         director.construct(builder);
+        endFishing();
         currentGame = builder.getResult();
         saveManager.save(currentGame.createMemento());
         return currentGame;
@@ -69,6 +78,7 @@ public final class GameFacade {
         }
         Game game = new Game();
         game.restore(memento);
+        endFishing();
         currentGame = game;
         return currentGame;
     }
@@ -91,6 +101,58 @@ public final class GameFacade {
             currentGame.setTutorialCompleted(false);
             throw failure;
         }
+    }
+
+    public FishingSession startFishing(Zone zone, NewSpeciesNotifier notifier) {
+        if (currentGame == null) throw new IllegalStateException("Partita non avviata");
+        FishingSession session = new FishingSession(zone);
+        FishdexRegistrationListener registration = new FishdexRegistrationListener(this, notifier);
+        // Una sessione precedente non deve registrare catture nella nuova partita.
+        session.subscribe(event -> {
+            if (session == activeSession) registration.onCatch(event);
+        });
+        currentGame.setZone(zone);
+        activeSession = session;
+        fishing = null;
+        return session;
+    }
+
+    public FishingMinigame openMinigame(GameClock clock, NewSpeciesNotifier notifier) {
+        Zone zone = currentGame.getZone();
+        if (zone == Zone.PALAFITTA) zone = Zone.FOSSA_DELLE_NEBBIE;
+        FishingSession session = startFishing(zone, notifier);
+        fishing = new FishingMinigame(session, clock);
+        return fishing;
+    }
+
+    public boolean registerCatch(String species) {
+        if (currentGame.getFishdex().isCaught(species)) return false;
+        GameMemento before = currentGame.createMemento();
+        currentGame.getFishdex().registerCatch(species);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException error) {
+            currentGame.restore(before);
+            throw error;
+        }
+        return true;
+    }
+
+    public boolean isPaused() {
+        return fishing != null && fishing.isPaused();
+    }
+
+    public void pauseGame() {
+        if (fishing != null) fishing.pause();
+    }
+
+    public void resumeGame() {
+        if (fishing != null) fishing.resume();
+    }
+
+    private void endFishing() {
+        activeSession = null;
+        fishing = null;
     }
 
     public Game getCurrentGame() {

@@ -18,6 +18,10 @@ public class Fishdex {
         caught.put(fish, isCaught);
     }
 
+    public void registerCatch(String species) {
+        setCaught(species, true);
+    }
+
     public boolean isCaught(String fish) {
         return caught.getOrDefault(fish, Boolean.FALSE);
     }

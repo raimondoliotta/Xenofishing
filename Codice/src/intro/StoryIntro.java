@@ -31,8 +31,13 @@ public final class StoryIntro {
      * (es. dialogo_mare_08 viene prima di dialogo_mare_11).
      */
     public static Intro create(File cartella) {
-        return new Intro(immagini(cartella, PREFISSO_SCHERMATE),
-                immagini(cartella, PREFISSO_DIALOGHI));
+        List<String> dialoghi = immagini(cartella, PREFISSO_DIALOGHI);
+        // La tavola 7 spiega i tre centri su cinque. La 8 descrive regole non ancora attive.
+        for (String path : immagini(cartella, "dialogo_palafitta_")) {
+            int index = numero(new File(path));
+            if (index != 8) dialoghi.add(path);
+        }
+        return new Intro(immagini(cartella, PREFISSO_SCHERMATE), dialoghi);
     }
 
     private static List<String> immagini(File cartella, String prefisso) {

@@ -1,0 +1,432 @@
+package fishing;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.Point;
+import java.awt.Polygon;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import javax.imageio.ImageIO;
+import partita.Zone;
+import risorse.Asset;
+
+/** Scena in pixel art sulla griglia nativa 480 x 270 dell'intro. */
+final class FishingScene {
+    static final Rectangle RECAST_BUTTON = new Rectangle(64, 206, 352, 51);
+    private static final Color INK = new Color(24, 28, 42);
+    private static final Color NIGHT = new Color(26, 24, 52);
+    private static final Color GOLD = new Color(255, 205, 103);
+    private static final Color CREAM = new Color(255, 247, 217);
+    private static final Color GREEN = new Color(110, 251, 174);
+    private static final Color CORAL = new Color(255, 127, 114);
+    private static final Color BRASS = new Color(154, 87, 52);
+    private static final Font SMALL = new Font(Font.MONOSPACED, Font.BOLD, 11);
+    private static final Font LARGE = new Font(Font.MONOSPACED, Font.BOLD, 16);
+    private static final int TRACK_X = (480 - MovingBar.WIDTH) / 2;
+    private static final int FLOAT_X = 330;
+    private static final int FLOAT_Y = 163;
+    static final Rectangle MAP_BUTTON = new Rectangle(303, 9, 80, 21);
+    private final BufferedImage background;
+    private final BufferedImage chart;
+    private final BufferedImage boat = new BufferedImage(132, 112, BufferedImage.TYPE_INT_ARGB);
+
+    FishingScene() {
+        File assets = Asset.trovaCartella("asset");
+        try {
+            background = ImageIO.read(new File(assets, "pesca/fondale.png"));
+            chart = ImageIO.read(new File(assets, "mappa.png"));
+        } catch (IOException error) {
+            throw new UncheckedIOException("Impossibile caricare la mappa di pesca", error);
+        }
+        Graphics2D deck = boat.createGraphics();
+        deck.translate(66, 56);
+        drawSkiff(deck);
+        deck.dispose();
+    }
+
+    void drawMap(Graphics2D g, Zone zone) {
+        g.drawImage(chart, 0, 0, 480, 270, null);
+        // Il segnaposto punta alla tappa della zona corrente sulla rotta disegnata.
+        Point stop = switch (zone) {
+            case FOSSA_DELLE_NEBBIE -> new Point(190, 100);
+            case BARRIERA_DI_COBALTO -> new Point(297, 93);
+            case OCEANO_FLUORESCENTE -> new Point(166, 198);
+            case GRANDE_GOLA_BLU -> new Point(267, 205);
+            case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
+        };
+        g.translate(stop.x, stop.y);
+        g.setColor(INK);
+        g.fillPolygon(new int[]{-9, 9, 0}, new int[]{-19, -19, -5}, 3);
+        g.setColor(GREEN);
+        g.fillPolygon(new int[]{-7, 7, 0}, new int[]{-18, -18, -7}, 3);
+        g.drawOval(-7, -7, 14, 14);
+        g.translate(-stop.x, -stop.y);
+        plaque(g, 150, 227, 180, 22);
+        text(g, "M   TORNA ALLA PESCA", 240, 242, SMALL, CREAM);
+    }
+
+    void drawSea(Graphics2D g, long now) {
+        g.drawImage(background, 0, 0, 480, 270, null);
+        // Piccoli banchi sotto il pelo dell'acqua, con traiettorie sfalsate.
+        for (int i = 0; i < 7; i++) {
+            double phase = now * .00048 + i * .29;
+            int x = (int) (242 + 109 * Math.sin(phase)) + (i % 3) * 12;
+            int y = (int) (128 + 51 * Math.cos(phase)) + (i % 4) * 8;
+            Graphics2D fish = (Graphics2D) g.create();
+            fish.translate(x, y);
+            fish.rotate(Math.atan2(-51 * Math.sin(phase), 109 * Math.cos(phase)));
+            fish.setColor(new Color(8, 41, 79, 125));
+            fish.fillOval(-7, -3, 15, 6);
+            int fin = (int) (2 * Math.sin(now * .009 + i));
+            fish.fillPolygon(new int[]{-5, -12, -12}, new int[]{0, -3 + fin, 3 + fin}, 3);
+            fish.dispose();
+        }
+        for (int i = 0; i < 50; i++) {
+            double phase = now * .002 + i * 7.3;
+            int x = 56 + i * 149 % 360 + (int) (4 * Math.cos(phase));
+            int y = 55 + i * 67 % 155;
+            int glow = (int) (90 * Math.sin(phase));
+            if (glow <= 0) continue;
+            g.setColor(new Color(163, 254, 250, glow));
+            g.fillRect(x, y, 3 + i % 8, 1);
+            g.fillRect(x + 5, y - 2, 4, 1);
+        }
+    }
+
+    void drawBoat(Graphics2D g, long now, long sinceCast, long sincePull, boolean cast,
+                  FishingResult result, boolean strike) {
+        int bob = (int) Math.round(2 * Math.sin(now * .0027));
+        int boatX = 155 + (int) (3 * Math.sin(now * .0016));
+        int boatY = 128 + bob;
+        g.drawImage(boat, boatX - 66, boatY - 56, null);
+        for (int i = 0; i < 3; i++) {
+            int radius = 4 + (int) ((now / 65 + i * 8) % 24);
+            g.setColor(new Color(191, 255, 246, 165 - 5 * radius));
+            g.drawArc(boatX - 56 - radius, boatY - radius, radius * 2, radius * 2, 132, 96);
+        }
+
+        boolean waiting = cast && result == null;
+        boolean caught = result == FishingResult.CAUGHT;
+        int tipX = boatX + 80;
+        int tipY = boatY + (waiting ? 15 : -12);
+        g.setColor(INK);
+        for (int i = -1; i <= 1; i++) g.drawLine(boatX + 16, boatY + 3 + i, tipX, tipY + i);
+        g.setColor(GOLD);
+        g.drawLine(boatX + 16, boatY + 3, tipX - 1, tipY);
+        g.setColor(INK);
+        g.fillOval(boatX + 21, boatY + 2, 7, 7);
+        g.setColor(CREAM);
+        g.fillOval(boatX + 22, boatY + 3, 5, 5);
+        if (!waiting && !caught) return;
+
+        double reach = caught ? Math.max(0, 1 - sincePull / 530.0) : Math.min(1, sinceCast / 380.0);
+        int x = tipX + 10 + (int) ((FLOAT_X - tipX - 10) * reach);
+        int y = tipY + (int) ((FLOAT_Y - tipY) * reach - 17 * Math.sin(reach * Math.PI));
+        g.setColor(CREAM);
+        g.drawLine(tipX, tipY, x, y);
+        if (waiting && reach == 1) {
+            for (int i = 0; i < 2; i++) {
+                int radius = 7 + (int) ((now / (strike ? 14 : 50) + i * 10) % 20);
+                g.setColor(new Color(172, 253, 255, 245 - radius * 8));
+                g.drawOval(x - radius, y - radius, 2 * radius, 2 * radius);
+            }
+        }
+        if (caught) {
+            drawFish(g, x + 11, y);
+        } else {
+            g.setColor(INK);
+            g.fillOval(x - 5, y - 5, 11, 11);
+            g.setColor(CREAM);
+            g.fillOval(x - 4, y - 4, 9, 9);
+            g.setColor(strike ? GREEN : new Color(238, 56, 67));
+            g.fillArc(x - 4, y - 4, 9, 9, 0, 180);
+        }
+    }
+
+    // Lo scafo, le panche e i remi sono disegnati in pianta, con la prua verso est.
+    private static void drawSkiff(Graphics2D g) {
+        g.setColor(new Color(8, 39, 68, 122));
+        g.fillOval(-60, -24, 126, 62);
+        g.setColor(new Color(124, 227, 222));
+        g.drawArc(-63, -32, 127, 65, 27, 128);
+        g.drawArc(-63, -31, 127, 65, 197, 138);
+        int[] hullX = {-55, -49, -30, 8, 32, 49, 61, 49, 32, 8, -30, -49, -55};
+        int[] hullY = {-18, -24, -28, -28, -22, -13, 0, 13, 22, 28, 28, 24, 18};
+        Polygon hull = new Polygon(hullX, hullY, hullX.length);
+        g.setColor(INK);
+        g.fill(hull);
+        g.draw(hull);
+        g.setColor(new Color(174, 44, 58));
+        AffineTransform original = g.getTransform();
+        g.scale(.97, .94);
+        g.fill(hull);
+        g.setColor(CREAM);
+        g.scale(.95, .88);
+        g.fill(hull);
+        g.setColor(BRASS);
+        g.scale(.94, .88);
+        g.fill(hull);
+        g.setColor(new Color(89, 49, 44));
+        g.draw(hull);
+        g.setClip(hull);
+        for (int i = -24; i <= 24; i += 6) {
+            g.setColor(new Color(201, 127, 70));
+            g.fillRect(-53, i, 115, 4);
+            g.setColor(new Color(246, 172, 87));
+            g.fillRect(-53, i, 115, 1);
+            g.setColor(new Color(111, 58, 46));
+            g.fillRect(i % 12 == 0 ? -24 : 21, i, 2, 5);
+        }
+        g.setClip(null);
+        g.setTransform(original);
+        for (int seat : new int[]{-32, -4, 28}) {
+            int height = seat == 28 ? 18 : 22;
+            g.setColor(INK);
+            g.fillRect(seat - 1, -height, 10, 2 * height);
+            g.setColor(BRASS);
+            g.fillRect(seat, -height + 1, 8, 2 * height - 2);
+            g.setColor(GOLD);
+            g.fillRect(seat, -height + 1, 2, 2 * height - 2);
+        }
+        for (int side : new int[]{-1, 1}) {
+            Graphics2D oar = (Graphics2D) g.create();
+            oar.scale(1, side);
+            oar.setColor(INK);
+            oar.fillPolygon(new int[]{-7, -4, -26, -27, -36, -42, -33, -30},
+                    new int[]{8, 11, 37, 41, 52, 47, 35, 34}, 8);
+            oar.setColor(new Color(232, 161, 85));
+            oar.fillPolygon(new int[]{-6, -5, -28, -29, -36, -40, -32, -29},
+                    new int[]{10, 11, 37, 40, 50, 47, 36, 35}, 8);
+            oar.setColor(GOLD);
+            oar.fillRect(-22, 25, 5, 4);
+            oar.dispose();
+        }
+        // Salvagente a poppa.
+        g.setColor(INK);
+        g.fillOval(-49, -10, 20, 20);
+        for (int angle = 0; angle < 360; angle += 45) {
+            g.setColor(angle % 90 == 0 ? CREAM : new Color(235, 70, 57));
+            g.fillArc(-48, -9, 18, 18, angle, 45);
+        }
+        g.setColor(INK);
+        g.fillOval(-43, -4, 8, 8);
+        g.setColor(BRASS);
+        g.fillOval(-42, -3, 6, 6);
+        drawAngler(g);
+    }
+
+    private static void drawAngler(Graphics2D g) {
+        for (int side : new int[]{-1, 1}) {
+            int y = side * 9;
+            g.setColor(INK);
+            g.fillOval(2, y - 4, 20, 9);
+            g.setColor(new Color(70, 97, 158));
+            g.fillRect(6, y - 3, 11, 6);
+            g.setColor(INK);
+            g.fillOval(-8, y - 6, 19, 13);
+            g.setColor(CREAM);
+            g.fillOval(-7, y - 5, 17, 11);
+        }
+        g.setColor(INK);
+        g.fillOval(-13, -12, 31, 25);
+        g.setColor(new Color(255, 201, 145));
+        g.fillOval(-7, -10, 24, 21);
+        g.fillRect(16, 1, 5, 5);
+        g.setColor(INK);
+        g.fillRect(13, -5, 2, 3);
+        g.fillRect(13, 4, 2, 3);
+        int[] hairX = {-16,-11,-13,-6,-2,2,9,10,14,9,10,5,0,-8,-7,-14,-11};
+        int[] hairY = {-3,-6,-13,-11,-15,-12,-12,-8,-6,-2,7,13,11,14,10,8,3};
+        g.setColor(new Color(183, 53, 38));
+        g.fillPolygon(hairX, hairY, hairX.length);
+        g.setColor(INK);
+        g.drawPolygon(hairX, hairY, hairX.length);
+        g.setColor(new Color(239, 93, 46));
+        g.fillOval(-10, -10, 17, 16);
+        g.fillRect(4, -7, 5, 4);
+        g.setColor(new Color(255, 158, 69));
+        g.fillRect(-6, -8, 6, 2);
+        g.fillRect(-8, -6, 3, 3);
+    }
+
+    private static void drawFish(Graphics2D g, int x, int y) {
+        g.setColor(INK);
+        g.fillPolygon(new int[]{x + 7, x + 19, x + 19}, new int[]{y, y - 8, y + 8}, 3);
+        g.fillOval(x - 13, y - 8, 26, 17);
+        g.setColor(GOLD);
+        g.fillPolygon(new int[]{x + 9, x + 18, x + 18}, new int[]{y, y - 6, y + 6}, 3);
+        g.setColor(GREEN);
+        g.fillOval(x - 12, y - 7, 24, 15);
+        g.setColor(CREAM);
+        g.fillRect(x - 8, y + 3, 15, 3);
+        g.setColor(INK);
+        g.fillRect(x - 8, y - 3, 3, 3);
+        g.drawArc(x - 9, y - 5, 7, 10, -70, 130);
+        g.setColor(new Color(31, 155, 151));
+        g.fillPolygon(new int[]{x, x + 6, x + 7}, new int[]{y, y - 3, y + 2}, 3);
+        g.setColor(CREAM);
+        g.fillRect(x - 8, y - 3, 1, 1);
+    }
+
+    void drawHud(Graphics2D g, Zone zone, FishingMinigame game, FishingResult result,
+                 boolean newSpecies, boolean saveFailed) {
+        String name = switch (zone) {
+            case FOSSA_DELLE_NEBBIE -> "FOSSA DELLE NEBBIE SOTTOMARINE";
+            case BARRIERA_DI_COBALTO -> "BARRIERA DI COBALTO";
+            case OCEANO_FLUORESCENTE -> "OCEANO FLUORESCENTE";
+            case GRANDE_GOLA_BLU -> "GRANDE GOLA BLU";
+            case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
+        };
+        int width = g.getFontMetrics(SMALL).stringWidth(name) + 22;
+        plaque(g, 10, 9, width, 21);
+        text(g, name, 10 + width / 2, 23, SMALL, GOLD);
+        plaque(g, MAP_BUTTON.x, MAP_BUTTON.y, MAP_BUTTON.width, MAP_BUTTON.height);
+        text(g, "M  MAPPA", 343, 23, SMALL, CREAM);
+        Rectangle pause = FishingPanel.PAUSE_BUTTON;
+        plaque(g, pause.x, pause.y, pause.width, pause.height);
+        text(g, game.isPaused() ? "RIPRENDI" : "P  PAUSA", 430, 23, SMALL, CREAM);
+
+        if (game.isPaused()) {
+            g.setColor(new Color(12, 14, 33, 155));
+            g.fillRect(0, 0, 480, 270);
+            plaque(g, 146, 104, 188, 58);
+            text(g, "IN PAUSA", 240, 128, LARGE, GOLD);
+            text(g, "Premi P per riprendere", 240, 148, SMALL, CREAM);
+            return;
+        }
+        if (game.isCasting() || game.isStriking()) {
+            drawMeter(g, game);
+        } else if (result != null) {
+            showResult(g, result, game, newSpecies, saveFailed);
+        } else if (game.canCast()) {
+            prompt(g, "LANCIA LA LENZA", GOLD, "Clic sinistro per avviare la barra");
+        } else {
+            prompt(g, "LANCIO " + game.quality(), qualityColor(game.quality()), "Attendi che il pesce abbocchi...");
+        }
+    }
+
+    private static Color qualityColor(CastQuality quality) {
+        return switch (quality) {
+            case SCARSO -> CORAL;
+            case BUONO -> GOLD;
+            case OTTIMO -> GREEN;
+        };
+    }
+
+    private static void drawMeter(Graphics2D g, FishingMinigame game) {
+        plaque(g, 64, 190, 352, 71);
+        int y = 221;
+        int height = 13;
+        g.setColor(INK);
+        g.fillRect(TRACK_X - 2, y - 2, MovingBar.WIDTH + 4, height + 4);
+        if (game.isCasting()) {
+            text(g, "LANCIO", 121, 209, LARGE, GOLD);
+            text(g, "Clic per fermare la linea", 300, 208, SMALL, CREAM);
+            CastQuality[] levels = CastQuality.values();
+            for (int i = 0; i < levels.length; i++) {
+                CastQuality level = levels[i];
+                int end = i + 1 == levels.length ? MovingBar.WIDTH : levels[i + 1].start();
+                Color color = qualityColor(level);
+                g.setColor(color);
+                g.fillRect(TRACK_X + level.start(), y, end - level.start(), height);
+                text(g, level.name(), TRACK_X + (level.start() + end) / 2, 250, SMALL, color);
+            }
+        } else {
+            text(g, "CATTURA", 126, 209, LARGE, GREEN);
+            drawAttempts(g, game);
+            text(g, "Centri " + game.hits() + "/" + FishingMinigame.REQUIRED_HITS, 126, 250, SMALL, GREEN);
+            text(g, "Clic sul verde", 240, 250, SMALL, CREAM);
+            text(g, "Prova " + (game.attempts() + 1) + "/" + FishingMinigame.MAX_ATTEMPTS, 354, 250, SMALL, GOLD);
+            long tenths = (game.remainingMs() + 99) / 100;
+            text(g, "Tempo " + tenths / 10 + "," + tenths % 10 + " s", 349, 208, SMALL, CREAM);
+            g.setColor(CORAL);
+            g.fillRect(TRACK_X, y, MovingBar.WIDTH, height);
+            g.setColor(GREEN);
+            g.fillRect(TRACK_X + game.targetStart(), y, game.quality().targetWidth(), height);
+        }
+        // Il centro della linea bianca coincide con il pixel usato per valutare il clic.
+        int x = TRACK_X + game.markerPosition();
+        g.setColor(new Color(255, 255, 255, 90));
+        g.fillRect(TRACK_X, y, MovingBar.WIDTH, 2);
+        g.setColor(INK);
+        g.fillRect(x - 2, y - 2, 5, height + 4);
+        g.setColor(Color.WHITE);
+        g.fillRect(x, y - 3, 1, height + 6);
+        g.fillPolygon(new int[]{x - 5, x + 5, x}, new int[]{y - 9, y - 9, y - 3}, 3);
+    }
+
+    private static void drawAttempts(Graphics2D g, FishingMinigame game) {
+        for (int i = 0; i < FishingMinigame.MAX_ATTEMPTS; i++) {
+            int x = 234 + (i - FishingMinigame.MAX_ATTEMPTS / 2) * 19;
+            int y = 198;
+            boolean played = i < game.attempts();
+            boolean hit = played && game.hitAt(i);
+            g.setColor(played ? (hit ? GREEN : CORAL) : (i == game.attempts() ? GOLD : BRASS));
+            g.fillRect(x, y, 13, 12);
+            g.setColor(INK);
+            if (!played) {
+                g.fillRect(x + 1, y + 1, 11, 10);
+            } else if (hit) {
+                for (int p = 0; p < 3; p++) g.fillRect(x + 2 + p, y + 5 + p, 2, 2);
+                for (int p = 0; p < 6; p++) g.fillRect(x + 4 + p, y + 7 - p, 2, 2);
+            } else {
+                for (int p = 0; p < 6; p++) {
+                    g.fillRect(x + 3 + p, y + 2 + p, 2, 2);
+                    g.fillRect(x + 8 - p, y + 2 + p, 2, 2);
+                }
+            }
+        }
+    }
+
+    private static void showResult(Graphics2D g, FishingResult result, FishingMinigame game,
+                                   boolean newSpecies, boolean saveFailed) {
+        String score = game.attempts() == 0 ? "" : game.hits() + " su " + game.attempts() + "   ";
+        String retry = score + "[ Clicca qui per rilanciare ]";
+        switch (result) {
+            case MISSED -> prompt(g, "PESCE SCAPPATO!", CORAL, retry);
+            case TOO_EARLY -> prompt(g, "TROPPO PRESTO!", CORAL, retry);
+            case TOO_LATE -> prompt(g, "TROPPO TARDI!", CORAL, retry);
+            case CAUGHT -> {
+                String title = (newSpecies ? "Nuova specie!  " : "Cattura!  ") + game.species();
+                String hint = saveFailed ? "Errore salvataggio. Clic per chiudere" : score + "[ Clic per chiudere ]";
+                prompt(g, title, GREEN, hint);
+            }
+        }
+    }
+
+    private static void prompt(Graphics2D g, String title, Color color, String hint) {
+        plaque(g, RECAST_BUTTON.x, RECAST_BUTTON.y, RECAST_BUTTON.width, RECAST_BUTTON.height);
+        text(g, title, 240, 228, LARGE, color);
+        text(g, hint, 240, 245, SMALL, CREAM);
+    }
+
+    private static void plaque(Graphics2D g, int x, int y, int width, int height) {
+        g.setColor(INK);
+        g.fillRect(x, y, width, height + 2);
+        g.setColor(BRASS);
+        g.fillRect(x + 1, y + 1, width - 2, height - 2);
+        g.setColor(GOLD);
+        g.drawRect(x + 2, y + 2, width - 5, height - 5);
+        g.setColor(NIGHT);
+        g.fillRect(x + 3, y + 3, width - 6, height - 6);
+        g.setColor(GOLD);
+        g.fillRect(x + 1, y + 1, 4, 4);
+        g.fillRect(x + width - 5, y + 1, 4, 4);
+        g.fillRect(x + width - 5, y + height - 5, 4, 4);
+        g.fillRect(x + 1, y + height - 5, 4, 4);
+    }
+
+    private static void text(Graphics2D g, String s, int center, int y, Font font, Color color) {
+        g.setFont(font);
+        int x = center - g.getFontMetrics().stringWidth(s) / 2;
+        g.setColor(Color.BLACK);
+        g.drawString(s, x + 1, y + 1);
+        g.setColor(color);
+        g.drawString(s, x, y);
+    }
+}

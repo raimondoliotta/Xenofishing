@@ -1,8 +1,6 @@
 package menu;
 
 import java.awt.AlphaComposite;
-import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -29,11 +27,10 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 
 import facade.GameFacade;
+import fishing.FishingPanel;
 import intro.Intro;
 import intro.IntroPanel;
 import risorse.Asset;
@@ -136,19 +133,9 @@ public class MainMenu {
         panel.start();
     }
 
-    /** Schermata provvisoria mostrata a fine intro, finche' il gioco non esiste. */
-    public void showPlaceholder() {
-        if (frame == null) {
-            return;
-        }
-        JLabel scritta = new JLabel("Gioco in costruzione", SwingConstants.CENTER);
-        scritta.setFont(new Font("SansSerif", Font.BOLD, 36));
-        scritta.setForeground(Color.WHITE);
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(Color.BLACK);
-        panel.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
-        panel.add(scritta);
-        mostraPannello(panel);
+    public void showFishing() {
+        if (frame == null) return;
+        mostraPannello(new FishingPanel(GameFacade.getInstance()));
     }
 
     private void mostraPannello(JPanel panel) {
@@ -195,6 +182,14 @@ public class MainMenu {
             @Override
             public void windowClosing(WindowEvent e) {
                 exitButton.click(); // la X della finestra si comporta come "Esci"
+            }
+        });
+        f.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowLostFocus(WindowEvent e) {
+                if (f.getContentPane() instanceof FishingPanel panel) {
+                    panel.onFocusLost();
+                }
             }
         });
         f.setResizable(false);

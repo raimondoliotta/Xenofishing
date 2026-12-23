@@ -2,10 +2,7 @@ package menu;
 
 import intro.IntroListener;
 
-/**
- * Observer dell'intro: quando finisce passa alla schermata di gioco.
- * Per ora il gioco non esiste e viene mostrata una schermata segnaposto.
- */
+/** Apre la pesca alla fine dei dialoghi. */
 public class GameStartListener implements IntroListener {
 
     private final MainMenu menu;
@@ -16,6 +13,6 @@ public class GameStartListener implements IntroListener {
 
     @Override
     public void onIntroFinished() {
-        menu.showPlaceholder();
+        menu.showFishing();
     }
 }

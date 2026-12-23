@@ -16,7 +16,9 @@ public final class Keybindings {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("Esc", "Salta l'intro");
         m.put("Invio", "Avanza i dialoghi");
-        m.put("Click sinistro", "Interagisci"); // segnaposto: il gioco e' punta e clicca
+        m.put("Click sinistro", "Avvia e ferma il lancio. Poi centra il verde 3 volte su 5.");
+        m.put("P", "Pausa / Riprendi la pesca");
+        m.put("M", "Apri o chiudi la mappa");
         COMANDI = Collections.unmodifiableMap(m);
     }
 

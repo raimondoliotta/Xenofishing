@@ -14,7 +14,7 @@ public class ContinueListener implements ButtonListener {
     @Override
     public void update(Button source) {
         if (GameFacade.getInstance().continueGame() != null) {
-            menu.showPlaceholder();
+            menu.showFishing();
         }
         menu.refresh();
     }

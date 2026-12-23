@@ -1,0 +1,140 @@
+@startuml
+title <color:#16334B>XenoFishing   /   US-08     Minigioco di pesca</color>\n<size:14>State per il lancio  ·  Observer per la cattura</size>
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #17364D
+skinparam ArrowColor #47647B
+skinparam classBorderColor #376177
+skinparam classBackgroundColor #F5FAFC
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam packageBorderColor #AEC6D3
+skinparam packageFontColor #234B63
+skinparam ranksep 38
+skinparam nodesep 25
+skinparam noteBackgroundColor #FFF9E6
+skinparam noteBorderColor #D3AD52
+hide empty members
+hide circle
+
+package "Comandi e indicatore  ·  Swing" as UI {
+  class FishingPanel <<View>> #E4F2FF {
+    + onLeftPress()
+    + onFrame()
+    + drawIndicator(remainingMs : long)
+    + showResult(result : FishingResult)
+  }
+  note right of FishingPanel
+    Clic sinistro per lanciare, nuovo clic per tirare.
+    Al morso compaiono «TIRA!» e una barra
+    che si svuota sopra il galleggiante.
+    Una pressione mantenuta vale una volta.
+    Solo «Rilancia» apre il tentativo successivo.
+  end note
+}
+
+package "US-08  ·  Logica del minigioco" as Logic {
+  class FishingMinigame <<Context>> #C9F0E7 {
+    - state : FishingState
+    - species : String
+    - windowMs : long
+    + cast(species : String, waitMs : long)
+    + frame()
+    + pull()
+    + remainingMs() : long
+    + canCast() : boolean
+    + result() : Optional<FishingResult>
+    ~ finish(result : FishingResult)
+  }
+  interface FishingState <<State>> #D6F4ED {
+    + cast(game : FishingMinigame, species : String, waitMs : long)
+    + frame(game : FishingMinigame)
+    + pull(game : FishingMinigame)
+  }
+  class ReadyState <<ConcreteState>>
+  class WaitingState <<ConcreteState>> {
+    - biteAtMs : long
+  }
+  class StrikeState <<ConcreteState>> {
+    - deadlineMs : long
+  }
+  class ResultState <<ConcreteState>> {
+    - outcome : FishingResult
+  }
+  enum FishingResult {
+    CAUGHT
+    TOO_EARLY
+    TOO_LATE
+  }
+  interface GameClock <<tempo attivo>> {
+    + nowMs() : long
+  }
+  FishingMinigame *-down- "1" FishingState : stato attivo
+  FishingMinigame -left-> GameClock
+  FishingState <|.. ReadyState
+  FishingState <|.. WaitingState
+  FishingState <|.. StrikeState
+  FishingState <|.. ResultState
+  ResultState --> FishingResult
+}
+
+package "Contratto previsto dalla US-10  ·  Observer" as Events {
+  class FishingSession <<Publisher>> #FDF0D7 {
+    - zone : Zone
+    + subscribe(l : CatchListener)
+    + unsubscribe(l : CatchListener)
+    + catchFish(species : String)
+  }
+  interface CatchListener <<Subscriber>> {
+    + onCatch(e : CatchEvent)
+  }
+  class CatchEvent {
+    + getSpecies() : String
+    + getZone() : Zone
+  }
+  FishingSession o-down- "0..*" CatchListener : notifica
+  FishingSession ..> CatchEvent : crea
+  CatchListener ..> CatchEvent
+}
+FishingPanel -down-> FishingMinigame : input e disegno
+FishingMinigame -right-> FishingSession : catchFish(species)\nsolo per CAUGHT
+note bottom of FishingSession
+  GameFacade.startFishing(zone, notifier)
+  fornisce la sessione della zona corrente.
+  Il minigioco fissa l'esito prima della notifica.
+  Per ogni cattura emette un solo evento.
+  Il Fishdex è gestito dagli iscritti (US-10).
+end note
+
+package "Test JUnit previsti  ·  US-08" as Tests {
+  class FishingMinigameTest <<TestCase>> {
+    + testEarlyPullMisses()
+    + testFirstAndLastValidInstant()
+    + testDeadlineAndTimeoutMiss()
+    + testPauseFreezesCountdown()
+    + testRecastResetsAttempt()
+  }
+  class FishingPanelTest <<TestCase>> {
+    + testCueStartsOnFirstVisibleFrame()
+    + testHeldButtonDoesNotPull()
+    + testCueDisappearsAfterResult()
+  }
+  class FishingCatchTest <<TestCase>> {
+    + testOneEventWithSpeciesAndZone()
+    + testMissPublishesNothing()
+    + testRepeatedPullIsIgnored()
+  }
+  class FishingTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+  FishingTestSuite o-- FishingMinigameTest
+  FishingTestSuite o-- FishingPanelTest
+  FishingTestSuite o-- FishingCatchTest
+}
+FishingResult -[hidden]down-> FishingTestSuite
+CatchEvent -[hidden]down-> FishingTestSuite
+legend bottom
+  <b>Verifica deterministica</b>   Un orologio simulato controlla gli istanti. Un listener di prova conta gli eventi e legge specie e zona.
+endlegend
+@enduml

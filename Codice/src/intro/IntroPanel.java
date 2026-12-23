@@ -7,6 +7,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -43,6 +45,18 @@ public class IntroPanel extends JPanel {
     public IntroPanel(Intro intro) {
         this.intro = intro;
         setBackground(Color.BLACK);
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                if (event.getButton() != MouseEvent.BUTTON1 || slide == null || !path.equals(intro.current())) {
+                    return;
+                }
+                if (slide.practiceClick()) {
+                    revealed = true;
+                    repaint();
+                }
+            }
+        });
 
         timer = new Timer(DURATA_SCHERMATA_MS, e -> esegui(intro::tick));
         timer.setRepeats(true);
@@ -103,7 +117,9 @@ public class IntroPanel extends JPanel {
         if (!percorso.equals(path)) {
             path = percorso;
             BufferedImage img = carica(percorso);
-            slide = img == null ? null : new AnimatedSlide(img, !intro.isInSchermate());
+            slide = img == null ? null : new AnimatedSlide(img, !intro.isInSchermate(),
+                    new File(percorso).getName().startsWith("dialogo_palafitta_"),
+                    new File(percorso).getName().equals("dialogo_palafitta_04.png"));
             started = System.nanoTime();
             revealed = false;
         }
