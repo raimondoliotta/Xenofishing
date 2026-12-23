@@ -4,6 +4,7 @@ import facade.GameFacade;
 import fishing.CatchEvent;
 import fishing.FishingMinigame;
 import fishing.FishingSession;
+import fishing.NewSpeciesNotifier;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -101,7 +102,9 @@ public class FishingCatchTest extends TestCase {
         facade.setStorage(storage);
         facade.newGame();
         List<String> notices = new ArrayList<>();
-        FishingSession active = facade.startFishing(Zone.BARRIERA_DI_COBALTO, notices::add);
+        FishingSession active = facade.startFishing(Zone.BARRIERA_DI_COBALTO, new NewSpeciesNotifier() {
+            @Override public void showNewSpecies(String species) { notices.add(species); }
+        });
         game = new FishingMinigame(active, clock);
         catchOne();
         game.dismissCatch();

@@ -4,15 +4,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import dialogo.VennyDialogue;
+
 /**
  * Intro di una nuova partita: prima le schermate (avanzano da sole, Esc le salta),
- * poi i dialoghi (avanzano solo con Invio). Non dipende da Swing.
+ * poi i dialoghi (avanzano solo con Invio), infine il dialogo con Capitan Venny
+ * sulla palafitta. Non dipende da Swing.
  * E' il Context del pattern State e il Publisher dell'Observer.
  */
 public class Intro {
 
     private final List<String> schermate;
     private final List<String> dialoghi;
+    private final VennyDialogue venny;
     private final List<IntroListener> listeners = new ArrayList<>();
     private IntroState stato;
     private int index;
@@ -22,6 +26,12 @@ public class Intro {
      * @param dialoghi  percorsi delle immagini dei dialoghi, in ordine
      */
     public Intro(List<String> schermate, List<String> dialoghi) {
+        this(schermate, dialoghi, new VennyDialogue(Collections.<String>emptyList()));
+    }
+
+    /** @param venny dialogo finale con Capitan Venny */
+    public Intro(List<String> schermate, List<String> dialoghi, VennyDialogue venny) {
+        this.venny = venny;
         this.schermate = new ArrayList<>(schermate);
         this.dialoghi = new ArrayList<>(dialoghi);
         this.index = 0;
@@ -29,6 +39,8 @@ public class Intro {
             stato = new SchermateState();
         } else if (!this.dialoghi.isEmpty()) {
             stato = new DialoghiState();
+        } else if (!venny.isFinished()) {
+            stato = new VennyState();
         } else {
             stato = new FinitaState();
         }
@@ -61,6 +73,9 @@ public class Intro {
         if (stato instanceof DialoghiState) {
             return dialoghi.get(index);
         }
+        if (stato instanceof VennyState) {
+            return venny.current();
+        }
         return null;
     }
 
@@ -76,8 +91,11 @@ public class Intro {
         return Collections.unmodifiableList(schermate);
     }
 
+    /** @return tutti i dialoghi, compreso quello finale con Capitan Venny. */
     public List<String> getDialoghi() {
-        return Collections.unmodifiableList(dialoghi);
+        List<String> tutti = new ArrayList<>(dialoghi);
+        tutti.addAll(venny.getLines());
+        return Collections.unmodifiableList(tutti);
     }
 
     // ------------------------- Observer -------------------------
@@ -105,7 +123,7 @@ public class Intro {
     void goToDialoghi() {
         index = 0;
         if (dialoghi.isEmpty()) {
-            finish();
+            goToVenny();
         } else {
             stato = new DialoghiState();
         }
@@ -115,6 +133,21 @@ public class Intro {
         if (index + 1 < dialoghi.size()) {
             index++;
         } else {
+            goToVenny();
+        }
+    }
+
+    private void goToVenny() {
+        if (venny.isFinished()) {
+            finish();
+        } else {
+            stato = new VennyState();
+        }
+    }
+
+    void nextVenny() {
+        venny.next();
+        if (venny.isFinished()) {
             finish();
         }
     }

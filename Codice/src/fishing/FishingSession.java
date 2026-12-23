@@ -25,7 +25,10 @@ public final class FishingSession {
     }
 
     public void catchFish(String species) {
-        CatchEvent event = new CatchEvent(species, zone);
+        notifyListeners(new CatchEvent(species, zone));
+    }
+
+    private void notifyListeners(CatchEvent event) {
         for (CatchListener listener : List.copyOf(listeners)) {
             listener.onCatch(event);
         }
