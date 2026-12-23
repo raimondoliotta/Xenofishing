@@ -1,0 +1,331 @@
+@startuml FishingMinigame_TDD
+
+title XenoFishing - User Story 8: Fishing Minigame
+
+' ---------------- STATE ----------------
+
+package "Minigioco di pesca (State)" {
+
+  class FishingMinigame <<Context>> {
+    - currentState : FishingState
+    - species : String
+    - windowMs : long
+    - clock : GameClock
+    - session : FishingSession
+    + cast(species : String, waitMs : long) : void
+    + pull() : void
+    + frame() : void
+    + remainingMs() : long
+    + canCast() : boolean
+    + result() : Optional<FishingResult>
+    ~ setState(s : FishingState) : void
+    ~ finish(result : FishingResult) : void
+  }
+
+  interface FishingState <<State>> {
+    + cast(game : FishingMinigame, species : String, waitMs : long) : void
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  class ReadyState <<ConcreteState>> {
+    + cast(game : FishingMinigame, species : String, waitMs : long) : void
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  class WaitingState <<ConcreteState>> {
+    - biteAtMs : long
+    + cast(game : FishingMinigame, species : String, waitMs : long) : void
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  class StrikeState <<ConcreteState>> {
+    - deadlineMs : long
+    + cast(game : FishingMinigame, species : String, waitMs : long) : void
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  class ResultState <<ConcreteState>> {
+    - outcome : FishingResult
+    + cast(game : FishingMinigame, species : String, waitMs : long) : void
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  enum FishingResult {
+    CAUGHT
+    TOO_EARLY
+    TOO_LATE
+  }
+
+  interface GameClock {
+    + nowMs() : long
+  }
+}
+
+' ---------------- INTERFACCIA GRAFICA ----------------
+
+package "Interfaccia di pesca (Swing)" {
+
+  class FishingPanel {
+    - minigame : FishingMinigame
+    - timer : Timer
+    + onLeftPress() : void
+    + onFrame() : void
+    + drawIndicator(remainingMs : long) : void
+    + showResult(result : FishingResult) : void
+    + paintComponent(g : Graphics) : void
+  }
+}
+
+' ---------------- OBSERVER (US-10) ----------------
+
+package "Cattura (Observer)" {
+
+  class FishingSession <<Publisher>> {
+    - zone : Zone
+    - listeners : List<CatchListener>
+    + subscribe(l : CatchListener) : void
+    + unsubscribe(l : CatchListener) : void
+    + catchFish(species : String) : void
+    - notifyListeners(e : CatchEvent) : void
+  }
+
+  class CatchEvent {
+    - species : String
+    - zone : Zone
+    + getSpecies() : String
+    + getZone() : Zone
+  }
+
+  interface CatchListener <<Subscriber>> {
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class FishdexRegistrationListener {
+    - facade : GameFacade
+    - notifier : NewSpeciesNotifier
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class NewSpeciesNotifier {
+    + showNewSpecies(species : String) : void
+  }
+}
+
+' ---------------- FACADE + SINGLETON ----------------
+
+package "Facade (Singleton)" {
+
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + startFishing(z : Zone, n : NewSpeciesNotifier) : FishingSession
+    + registerCatch(species : String) : boolean
+    + getCurrentGame() : Game
+    + isPaused() : boolean
+  }
+}
+
+' ---------------- PARTITA ----------------
+
+package "Partita" {
+
+  class Game {
+    - zone : Zone
+    - fishdex : Fishdex
+    + getZone() : Zone
+    + getFishdex() : Fishdex
+  }
+
+  class Fishdex {
+    + isCaught(species : String) : boolean
+    + registerCatch(species : String) : void
+  }
+
+  enum Zone {
+    FOSSA_DELLE_NEBBIE
+    BARRIERA_DI_COBALTO
+    OCEANO_FLUORESCENTE
+    GRANDE_GOLA_BLU
+    PALAFITTA
+  }
+}
+
+' ---------------- TEST JUNIT (TDD) ----------------
+
+package "Test JUnit - Story #8" {
+
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class FishingMinigameTest <<TestCase>> {
+    - minigame : FishingMinigame
+    - clock : FakeGameClock
+    # setUp() : void
+    + testEarlyPullMisses()
+    + testFirstAndLastValidInstant()
+    + testDeadlineAndTimeoutMiss()
+    + testPauseFreezesCountdown()
+    + testRecastResetsAttempt()
+  }
+
+  class FishingPanelTest <<TestCase>> {
+    - panel : FishingPanel
+    # setUp() : void
+    + testCueStartsOnFirstVisibleFrame()
+    + testHeldButtonDoesNotPull()
+    + testCueDisappearsAfterResult()
+  }
+
+  class FishingCatchTest <<TestCase>> {
+    - session : FishingSession
+    - listener : FakeCatchListener
+    # setUp() : void
+    + testOneEventWithSpeciesAndZone()
+    + testMissPublishesNothing()
+    + testRepeatedPullIsIgnored()
+  }
+
+  class FakeGameClock <<Fake>> {
+    - currentTime : long
+    + nowMs() : long
+    + advance(ms : long) : void
+  }
+
+  class FakeCatchListener <<Fake>> {
+    - received : List<CatchEvent>
+    + onCatch(e : CatchEvent) : void
+    + getReceived() : List<CatchEvent>
+  }
+
+  class FishingTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ================= RELAZIONI =================
+
+' State
+
+FishingMinigame *-- FishingState : currentState
+FishingMinigame --> GameClock
+FishingMinigame --> FishingResult
+
+FishingState <|.. ReadyState
+FishingState <|.. WaitingState
+FishingState <|.. StrikeState
+FishingState <|.. ResultState
+
+ReadyState ..> WaitingState : lancio
+WaitingState ..> StrikeState : abboccata
+WaitingState ..> ResultState : troppo presto
+StrikeState ..> ResultState : cattura o timeout
+ResultState ..> WaitingState : rilancio
+
+ResultState --> FishingResult
+
+' Interfaccia grafica
+
+FishingPanel --> FishingMinigame : gestisce input
+FishingPanel ..> FishingResult : mostra esito
+FishingPanel ..> GameFacade : isPaused()
+
+' Observer
+
+FishingMinigame --> FishingSession : catchFish()
+
+FishingSession o-- "*" CatchListener : notifica
+FishingSession ..> CatchEvent : <<creates>>
+FishingSession --> Zone
+CatchEvent --> Zone
+
+CatchListener <|.. FishdexRegistrationListener
+
+FishdexRegistrationListener --> GameFacade : registerCatch()
+FishdexRegistrationListener --> NewSpeciesNotifier
+
+' Facade
+
+GameFacade ..> FishingSession : <<creates>>
+GameFacade --> Game : currentGame
+GameFacade ..> Fishdex : registra cattura
+
+Game *-- Fishdex
+Game --> Zone
+
+' Test
+
+TestCase <|-- FishingMinigameTest
+TestCase <|-- FishingPanelTest
+TestCase <|-- FishingCatchTest
+
+GameClock <|.. FakeGameClock
+CatchListener <|.. FakeCatchListener
+
+FishingMinigameTest ..> FishingMinigame
+FishingMinigameTest ..> FakeGameClock
+
+FishingPanelTest ..> FishingPanel
+
+FishingCatchTest ..> FishingSession
+FishingCatchTest ..> FakeCatchListener
+
+FishingTestSuite o-- FishingMinigameTest
+FishingTestSuite o-- FishingPanelTest
+FishingTestSuite o-- FishingCatchTest
+
+' ================= NOTE =================
+
+note right of FishingMinigame
+  Pattern State:
+  il comportamento del minigioco
+  dipende dallo stato corrente.
+
+  ReadyState: pronto al lancio.
+  WaitingState: attesa del pesce.
+  StrikeState: momento di tirare.
+  ResultState: risultato del tentativo.
+end note
+
+note right of StrikeState
+  Quando il pesce abbocca compare
+  un indicatore visivo "TIRA!".
+
+  Il giocatore ha 600 ms per reagire.
+
+  Da 0 a 599 ms: CAUGHT.
+  Da 600 ms: TOO_LATE.
+
+  La pausa congela il tempo disponibile.
+end note
+
+note right of FishingSession
+  Pattern Observer (US-10):
+
+  Una cattura riuscita genera un
+  solo CatchEvent con specie e zona.
+
+  Gli osservatori possono aggiornare
+  il Fishdex e gestire il salvataggio.
+end note
+
+note top of FishingTestSuite
+  Criteri di accettazione US-08:
+
+  - Il giocatore puo' lanciare la lenza.
+  - Il pesce abbocca dopo un tempo variabile.
+  - Un indicatore visivo segnala quando tirare.
+  - Tirando al momento giusto si cattura il pesce.
+  - Tirando troppo presto si perde il pesce.
+  - Tirando troppo tardi si perde il pesce.
+  - La pausa conserva il tempo rimanente.
+  - Dopo ogni tentativo si puo' rilanciare.
+  - Una cattura genera un solo evento.
+end note
+
+@enduml

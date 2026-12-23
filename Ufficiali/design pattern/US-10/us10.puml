@@ -1,0 +1,172 @@
+@startuml RegistrazioneAutomatica_TDD
+
+title XenoFishing - User Story 10: Registrazione automatica nel Fishdex
+
+' ---------------- Observer (evento di cattura) ----------------
+package "Cattura (Observer)" {
+  class FishingSession <<Publisher>> {
+    - zone : Zone
+    - listeners : List<CatchListener>
+    + subscribe(l : CatchListener) : void
+    + unsubscribe(l : CatchListener) : void
+    + catchFish(species : String) : void
+    - notifyListeners(e : CatchEvent) : void
+  }
+
+  class CatchEvent {
+    - species : String
+    - zone : Zone
+    + getSpecies() : String
+    + getZone() : Zone
+  }
+
+  interface CatchListener <<Subscriber>> {
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class FishdexRegistrationListener {
+    - facade : GameFacade
+    - notifier : NewSpeciesNotifier
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class NewSpeciesNotifier {
+    - lastMessage : String
+    + showNewSpecies(species : String) : void
+    + getLastMessage() : String
+  }
+}
+
+' ---------------- Facade + Singleton (estensione) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + startFishing(z : Zone, n : NewSpeciesNotifier) : FishingSession
+    + registerCatch(species : String) : boolean
+    + getCurrentGame() : Game
+  }
+}
+
+' ---------------- Partita (Memento), classi esistenti ----------------
+package "Partita (Memento)" {
+  class Game <<Originator>> {
+    + getFishdex() : Fishdex
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+
+  class Fishdex {
+    + isCaught(species : String) : boolean
+    + registerCatch(species : String) : void
+  }
+
+  class SaveManager <<Caretaker>> {
+    + save(m : GameMemento) : void
+    + load() : GameMemento
+  }
+
+  enum Zone {
+    FOSSA_DELLE_NEBBIE
+    BARRIERA_DI_COBALTO
+    OCEANO_FLUORESCENTE
+    GRANDE_GOLA_BLU
+    PALAFITTA
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #10" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class FishingSessionTest <<TestCase>> {
+    - session : FishingSession
+    - listener : FakeCatchListener
+    # setUp() : void
+    + testCatchNotifiesSubscribers()
+    + testEventCarriesSpeciesAndZone()
+    + testUnsubscribedListenerIsNotNotified()
+  }
+
+  class AutoRegisterFacadeTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : MemoryStorage
+    - notifier : NewSpeciesNotifier
+    # setUp() : void
+    # tearDown() : void
+    + testCatchRegistersWithoutPlayerAction()
+    + testNewSpeciesShowsMessage()
+    + testDuplicateCatchShowsNoMessage()
+    + testRegistrationIsSaved()
+    + testContinueKeepsRegisteredSpecies()
+  }
+
+  class FakeCatchListener <<Fake>> {
+    - received : List<CatchEvent>
+    + onCatch(e : CatchEvent) : void
+    + getReceived() : List<CatchEvent>
+  }
+
+  class MemoryStorage <<Fake>>
+
+  class AutoRegisterTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+FishingSession o-- "*" CatchListener : notifica
+FishingSession ..> CatchEvent : <<creates>>
+FishingSession --> Zone
+CatchEvent --> Zone
+CatchListener <|.. FishdexRegistrationListener
+CatchListener <|.. FakeCatchListener
+FishdexRegistrationListener --> GameFacade : registerCatch()
+FishdexRegistrationListener --> NewSpeciesNotifier : showNewSpecies()\nse nuova specie
+
+' Facade / Memento
+GameFacade ..> FishingSession : <<creates>>
+GameFacade --> Game : currentGame
+GameFacade ..> Fishdex : isCaught()\nregisterCatch()
+GameFacade --> SaveManager : save() dopo\nnuova specie
+Game *-- Fishdex
+
+' Test
+TestCase <|-- FishingSessionTest
+TestCase <|-- AutoRegisterFacadeTest
+FishingSessionTest ..> FishingSession
+FishingSessionTest ..> FakeCatchListener
+AutoRegisterFacadeTest ..> GameFacade
+AutoRegisterFacadeTest ..> MemoryStorage
+AutoRegisterFacadeTest ..> NewSpeciesNotifier
+AutoRegisterTestSuite o-- FishingSessionTest
+AutoRegisterTestSuite o-- AutoRegisterFacadeTest
+
+note right of FishingSession
+  Observer: la sessione di pesca (minigioco US-08)
+  non conosce il Fishdex. Quando un pesce viene
+  catturato pubblica un CatchEvent; chi e' iscritto
+  decide cosa farne. Lo stesso evento potra' servire
+  anche all'autosalvataggio (US-02) e ai boss (US-13).
+end note
+
+note bottom of Fishdex
+  Fishdex resta quello della US-6 (Composite),
+  qui riportato solo con i metodi usati.
+  E' la facade a controllare con isCaught()
+  se la specie e' nuova prima di registrarla.
+end note
+
+note top of AutoRegisterTestSuite
+  Criteri di accettazione story #10:
+  - catturare una specie nuova la registra nel Fishdex
+    senza nessuna azione del giocatore
+  - alla prima cattura compare il messaggio "Nuova specie!"
+  - una specie gia' pescata non mostra di nuovo il messaggio
+  - la registrazione viene salvata e resta dopo "Continua"
+end note
+
+@enduml
