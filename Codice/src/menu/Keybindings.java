@@ -14,10 +14,10 @@ public final class Keybindings {
 
     static {
         Map<String, String> m = new LinkedHashMap<>();
-        m.put("Esc", "Salta l'intro");
+        m.put("Esc", "Salta l'intro / Apri e chiudi il menu di pausa");
         m.put("Invio", "Avanza i dialoghi");
         m.put("Click sinistro", "Avvia e ferma il lancio. Poi centra il verde 3 volte su 5.");
-        m.put("P", "Pausa / Riprendi la pesca");
+        m.put("P", "Apri e chiudi il menu di pausa");
         m.put("M", "Apri o chiudi la mappa");
         COMANDI = Collections.unmodifiableMap(m);
     }

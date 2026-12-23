@@ -1,0 +1,260 @@
+@startuml US-18
+
+title XenoFishing - Menu di pausa con tasti fissi (US-18)
+
+' ---------------- Observer ----------------
+package "Menu di pausa (Observer)" {
+  class PauseMenu {
+    + {static} PAUSE_LABEL : String = "Pausa"
+    + {static} MAIN_MENU_LABEL : String = "Menu principale"
+    - pauseButton : Button
+    - continueButton : Button
+    - keybindingsButton : Button
+    - mainMenuButton : Button
+    - exitButton : Button
+    - menu : MainMenu
+    - open : boolean
+    - keyHeld : boolean
+    + PauseMenu()
+    + PauseMenu(menu : MainMenu)
+    + open() : void
+    + close() : void
+    + goToMainMenu() : void
+    + isOpen() : boolean
+    + keyPressed() : void
+    + keyReleased() : void
+    + getPauseButton() : Button
+    + getContinueButton() : Button
+    + getKeybindingsButton() : Button
+    + getMainMenuButton() : Button
+    + getExitButton() : Button
+  }
+
+  class Button <<Publisher>> {
+    - label : String
+    - listener : ButtonListener
+    - enabled : boolean
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+    - notifyListener() : void
+    + getLabel() : String
+  }
+
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+
+  class PauseListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+
+  class ResumeListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+
+  class BackToMenuListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+
+  class KeybindingsListener <<riuso US-03>> {
+    - menu : MainMenu
+    + update(source : Button) : void
+  }
+
+  class ExitListener <<riuso US-01>> {
+    - menu : MainMenu
+    + update(source : Button) : void
+  }
+}
+
+' ---------------- Schermate e tasti fissi (Swing) ----------------
+package "Schermate e tasti fissi (Swing)" {
+  class MainMenu {
+    - pauseMenu : PauseMenu
+    - menuPanel : JPanel
+    - pausePanel : JPanel
+    - fishingPanel : FishingPanel
+    + getPauseMenu() : PauseMenu
+    + showFishing() : void
+    + showPauseMenu() : void
+    + hidePauseMenu() : void
+    + showMainMenu() : void
+    + showKeybindings() : void
+    + showExitConfirm() : boolean
+  }
+
+  class FishingPanel <<View>> {
+    ~ {static} PAUSE_BUTTON : Rectangle
+    - pauseMenu : PauseMenu
+    + FishingPanel(facade : GameFacade, pauseMenu : PauseMenu)
+    + onFocusLost() : void
+    - togglePause() : void
+  }
+
+  class PauseKeys <<final>> {
+    + {static} PRESS : String = "pause"
+    + {static} RELEASE : String = "pauseUp"
+    + {static} bind(target : JComponent, press : Runnable, release : Runnable) : void
+  }
+
+  class Keybindings <<final>> {
+    + {static} getAll() : Map<String, String>
+  }
+}
+
+' ---------------- Facade + Singleton ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + {static} resetInstance() : void
+    + pauseGame() : void
+    + resumeGame() : void
+    + isPaused() : boolean
+    + exitGame() : void
+    + hasExistingSave() : boolean
+    + continueGame() : Game
+  }
+}
+
+' ---------------- Minigioco (State, gia' esistente) ----------------
+package "Minigioco di pesca (State)" {
+  class FishingMinigame <<Context>> {
+    - paused : boolean
+    - pauseStart : long
+    - totalPause : long
+    + pause() : void
+    + resume() : void
+    + isPaused() : boolean
+  }
+}
+
+' ---------------- Test (TDD) ----------------
+package "Test JUnit - Story #18" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class PauseMenuTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : MemoryStorage
+    - exitHandler : FakeExitHandler
+    - clock : FakeGameClock
+    - minigame : FishingMinigame
+    - pause : PauseMenu
+    # setUp() : void
+    # tearDown() : void
+    + testUsesExistingButtons()
+    + testStartsClosed()
+    + testPauseButtonOpensPauseScreen()
+    + testPauseButtonAgainCloses()
+    + testContinueResumesWhereLeft()
+    + testKeybindingsShowsSameList()
+    + testMainMenuButtonGoesBackKeepingSave()
+    + testExitAsksConfirmAndExits()
+    + testExitRefusedKeepsMenuOpen()
+    + testExitDoesNotSave()
+    + testHeldKeyTogglesOnce()
+    + testReleaseAloneDoesNothing()
+    + testWithoutMainMenuOnlyPauseAndContinue()
+    + testKeybindingsListShowsPauseKeys()
+  }
+
+  class PauseMenuPanelTest <<TestCase>> {
+    - clock : FakeGameClock
+    - panel : FishingPanel
+    - game : FishingMinigame
+    - pause : PauseMenu
+    # setUp() : void
+    # tearDown() : void
+    + testPAndEscAreFixedPauseKeys()
+    + testPauseKeyOpensPauseScreen()
+    + testHudButtonOpensPauseScreen()
+    + testPauseKeyIgnoredWhileMapOpen()
+    + testFocusLostOpensPauseScreen()
+    + testTimeFrozenWhilePaused()
+  }
+
+  class MemoryStorage <<Fake>>
+  class FakeExitHandler <<Fake>>
+  class FakeGameClock <<Fake>>
+
+  class PauseMenuTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+PauseMenu *-- "5" Button
+Button o-- ButtonListener : notifica
+ButtonListener <|.. PauseListener
+ButtonListener <|.. ResumeListener
+ButtonListener <|.. BackToMenuListener
+ButtonListener <|.. KeybindingsListener
+ButtonListener <|.. ExitListener
+PauseListener --> PauseMenu : open() / close()
+ResumeListener --> PauseMenu : close()
+BackToMenuListener --> PauseMenu : goToMainMenu()
+KeybindingsListener --> MainMenu : showKeybindings()
+ExitListener --> MainMenu : showExitConfirm()
+ExitListener --> GameFacade : exitGame()
+
+' Schermate e tasti fissi
+MainMenu *-- PauseMenu
+PauseMenu --> MainMenu : showPauseMenu()\nhidePauseMenu()\nshowMainMenu()
+MainMenu ..> FishingPanel : <<creates>>
+MainMenu ..> PauseKeys : bind()
+MainMenu ..> Keybindings : getAll()
+FishingPanel --> PauseMenu : keyPressed()\ngetPauseButton().click()
+FishingPanel ..> PauseKeys : bind()
+
+' Facade / State
+PauseMenu --> GameFacade : pauseGame()\nresumeGame()
+GameFacade --> FishingMinigame : pause() / resume()
+
+' Test
+TestCase <|-- PauseMenuTest
+TestCase <|-- PauseMenuPanelTest
+PauseMenuTest ..> PauseMenu
+PauseMenuTest ..> MainMenu
+PauseMenuTest ..> GameFacade
+PauseMenuTest ..> MemoryStorage
+PauseMenuTest ..> FakeExitHandler
+PauseMenuTest ..> FakeGameClock
+PauseMenuPanelTest ..> FishingPanel
+PauseMenuPanelTest ..> PauseMenu
+PauseMenuPanelTest ..> PauseKeys
+PauseMenuPanelTest ..> FakeGameClock
+PauseMenuTestSuite o-- PauseMenuTest
+PauseMenuTestSuite o-- PauseMenuPanelTest
+
+note top of PauseMenuTestSuite
+  Criteri di accettazione story #18 (menu di pausa):
+  - P ed Esc (tasti fissi) aprono e chiudono la pausa;
+    anche la targhetta "P PAUSA", sempre in alto a destra
+  - tenendo premuto il tasto la pausa si apre una volta sola
+  - in pausa la pesca e' ferma; CONTINUE riprende da dove era
+  - Comandi mostra lo stesso elenco del menu principale,
+    con il bottone nello stesso angolo in basso a destra
+  - Menu principale torna al menu iniziale, il salvataggio resta
+  - EXIT chiede conferma e chiude senza sovrascrivere il salvataggio
+  - se la finestra perde il focus la pausa si apre da sola
+end note
+
+legend bottom
+  <b>Note</b>
+  - Schermata di pausa provvisoria: sfondo nero e gli stessi bottoni del menu principale
+    (CONTINUE, EXIT, tastiera) piu' il bottone di testo "Menu principale".
+    La grafica definitiva arrivera' dopo.
+  - Il menu di pausa realizza anche la US-05 (pausa in qualsiasi momento): la pausa vera
+    resta in FishingMinigame e passa dalla GameFacade.
+  - (da fare) Inventario e Fishdex della US-18 seguiranno lo stesso schema:
+    un tasto fisso e un pulsante fisso nell'HUD che aprono la loro schermata.
+  - PauseMenu() senza MainMenu (SoloPesca, test della pesca): funzionano solo Pausa e Continua.
+endlegend
+
+@enduml

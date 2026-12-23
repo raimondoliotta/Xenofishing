@@ -1,6 +1,7 @@
 package menu;
 
 import java.awt.AlphaComposite;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -26,6 +27,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
@@ -50,9 +52,16 @@ public class MainMenu {
     private final Button continueButton;
     private final Button exitButton;
     private final Button keybindingsButton;
+    private final PauseMenu pauseMenu;
 
     private JFrame frame;
     private JButton continueSwingButton;
+    /** Schermata con i pulsanti del menu: si rimette quando si torna dal menu di pausa. */
+    private JPanel menuPanel;
+    /** Schermata provvisoria del menu di pausa (sfondo nero e pulsanti gia' esistenti). */
+    private JPanel pausePanel;
+    /** Pesca in corso: torna sullo schermo quando la pausa finisce. */
+    private FishingPanel fishingPanel;
 
     public MainMenu() {
         newGameButton = new Button(NEW_GAME_LABEL);
@@ -64,6 +73,8 @@ public class MainMenu {
         continueButton.subscribe(new ContinueListener(this));
         exitButton.subscribe(new ExitListener(this));
         keybindingsButton.subscribe(new KeybindingsListener(this));
+
+        pauseMenu = new PauseMenu(this);
 
         refresh();
     }
@@ -135,7 +146,37 @@ public class MainMenu {
 
     public void showFishing() {
         if (frame == null) return;
-        mostraPannello(new FishingPanel(GameFacade.getInstance()));
+        fishingPanel = new FishingPanel(GameFacade.getInstance(), pauseMenu);
+        mostraPannello(fishingPanel);
+    }
+
+    /**
+     * Mostra la schermata di pausa al posto della pesca (vedi {@link PauseMenu}).
+     * Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showPauseMenu() {
+        if (frame == null) {
+            return;
+        }
+        mostraPannello(pausePanel);
+    }
+
+    /** Toglie la schermata di pausa e rimette la pesca. Senza finestra non fa nulla. */
+    public void hidePauseMenu() {
+        if (frame == null || fishingPanel == null) {
+            return;
+        }
+        mostraPannello(fishingPanel);
+    }
+
+    /** Torna alla schermata con i pulsanti del menu. Senza finestra non fa nulla. */
+    public void showMainMenu() {
+        if (frame == null) {
+            return;
+        }
+        refresh();
+        fishingPanel = null;
+        mostraPannello(menuPanel);
     }
 
     private void mostraPannello(JPanel panel) {
@@ -159,6 +200,10 @@ public class MainMenu {
 
     public Button getKeybindingsButton() {
         return keybindingsButton;
+    }
+
+    public PauseMenu getPauseMenu() {
+        return pauseMenu;
     }
 
     // ------------------------- parte grafica -------------------------
@@ -187,6 +232,7 @@ public class MainMenu {
         f.addWindowFocusListener(new WindowAdapter() {
             @Override
             public void windowLostFocus(WindowEvent e) {
+                pauseMenu.keyReleased();
                 if (f.getContentPane() instanceof FishingPanel panel) {
                     panel.onFocusLost();
                 }
@@ -195,27 +241,80 @@ public class MainMenu {
         f.setResizable(false);
 
         File cartella = Asset.trovaCartella("asset/menu");
-        JPanel sfondo = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
-        sfondo.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
-        sfondo.setLayout(new GridBagLayout());
+        // Le immagini di Continua, Esci e Comandi servono anche alla schermata di pausa.
+        BufferedImage immagineContinua = caricaImmagine(cartella, "bottone_continue.png");
+        BufferedImage immagineEsci = caricaImmagine(cartella, "bottone_exit.png");
+        BufferedImage immagineComandi = caricaImmagine(cartella, IMMAGINE_COMANDI);
+        if (immagineComandi != null) {
+            immagineComandi = riduci(immagineComandi, LATO_COMANDI);
+        }
 
+        continueSwingButton = creaBottone(immagineContinua, SCALA_BOTTONI, continueButton);
+        menuPanel = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
+        disponi(menuPanel,
+                colonna(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"),
+                                SCALA_BOTTONI, newGameButton),
+                        continueSwingButton,
+                        creaBottone(immagineEsci, SCALA_BOTTONI, exitButton)),
+                creaBottone(immagineComandi, 1.0, keybindingsButton));
+
+        pausePanel = creaSchermataPausa(immagineContinua, immagineEsci, immagineComandi);
+
+        f.setContentPane(menuPanel);
+        f.pack();
+        f.setLocationRelativeTo(null);
+        return f;
+    }
+
+    /**
+     * Schermata provvisoria del menu di pausa: sfondo nero e gli stessi pulsanti del menu
+     * principale (Continua, Esci, Comandi nello stesso angolo). La grafica definitiva verra' dopo.
+     */
+    private JPanel creaSchermataPausa(BufferedImage continua, BufferedImage esci,
+                                      BufferedImage comandi) {
+        JPanel schermata = new JPanel();
+        schermata.setBackground(Color.BLACK);
+
+        JLabel titolo = new JLabel("PAUSA");
+        titolo.setFont(new Font("SansSerif", Font.BOLD, 36));
+        titolo.setForeground(Color.WHITE);
+        titolo.setAlignmentX(JComponent.CENTER_ALIGNMENT);
+
+        disponi(schermata,
+                colonna(titolo,
+                        creaBottone(continua, SCALA_BOTTONI, pauseMenu.getContinueButton()),
+                        // Per "Menu principale" non c'e' un'immagine: pulsante di testo.
+                        creaBottone(null, 1.0, pauseMenu.getMainMenuButton()),
+                        creaBottone(esci, SCALA_BOTTONI, pauseMenu.getExitButton())),
+                creaBottone(comandi, 1.0, pauseMenu.getKeybindingsButton()));
+
+        // Tasti fissi: P ed Esc chiudono la pausa anche da qui.
+        PauseKeys.bind(schermata, pauseMenu::keyPressed, pauseMenu::keyReleased);
+        return schermata;
+    }
+
+    /** Colonna verticale di elementi centrati, separati da SPAZIO_BOTTONI. */
+    private static JPanel colonna(JComponent... elementi) {
         JPanel colonna = new JPanel();
         colonna.setOpaque(false);
         colonna.setLayout(new BoxLayout(colonna, BoxLayout.Y_AXIS));
+        for (int i = 0; i < elementi.length; i++) {
+            if (i > 0) {
+                colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
+            }
+            colonna.add(elementi[i]);
+        }
+        return colonna;
+    }
 
-        continueSwingButton = creaBottone(caricaImmagine(cartella, "bottone_continue.png"),
-                SCALA_BOTTONI, continueButton);
+    /**
+     * Colonna e bottone "Comandi" condividono l'unica cella, che occupa tutta la schermata:
+     * la colonna resta centrata, il bottone va nell'angolo in basso a destra.
+     */
+    private static void disponi(JPanel schermata, JComponent colonna, JComponent comandi) {
+        schermata.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
+        schermata.setLayout(new GridBagLayout());
 
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"),
-                SCALA_BOTTONI, newGameButton));
-        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
-        colonna.add(continueSwingButton);
-        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_exit.png"),
-                SCALA_BOTTONI, exitButton));
-
-        // Colonna e bottone "Comandi" condividono l'unica cella, che occupa tutto lo sfondo:
-        // la colonna resta centrata, il bottone va nell'angolo in basso a destra.
         GridBagConstraints cella = new GridBagConstraints();
         cella.gridx = 0;
         cella.gridy = 0;
@@ -223,20 +322,11 @@ public class MainMenu {
         cella.weighty = 1;
 
         cella.anchor = GridBagConstraints.CENTER;
-        sfondo.add(colonna, cella);
+        schermata.add(colonna, cella);
 
         cella.anchor = GridBagConstraints.LAST_LINE_END;
         cella.insets = new Insets(0, 0, MARGINE_ANGOLO, MARGINE_ANGOLO);
-        BufferedImage immagineComandi = caricaImmagine(cartella, IMMAGINE_COMANDI);
-        if (immagineComandi != null) {
-            immagineComandi = riduci(immagineComandi, LATO_COMANDI);
-        }
-        sfondo.add(creaBottone(immagineComandi, 1.0, keybindingsButton), cella);
-
-        f.setContentPane(sfondo);
-        f.pack();
-        f.setLocationRelativeTo(null);
-        return f;
+        schermata.add(comandi, cella);
     }
 
     /**

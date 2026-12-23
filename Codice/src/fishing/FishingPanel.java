@@ -19,6 +19,8 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import facade.GameFacade;
+import menu.PauseKeys;
+import menu.PauseMenu;
 import partita.Zone;
 
 /** Gli input e il disegno sono serializzati sul thread di Swing. */
@@ -29,6 +31,7 @@ public final class FishingPanel extends JPanel {
     static final Rectangle PAUSE_BUTTON = new Rectangle(391, 9, 79, 21);
 
     private final GameFacade facade;
+    private final PauseMenu pauseMenu;
     private final FishingMinigame minigame;
     private final FishingScene scene;
     private final IntSupplier waitMs;
@@ -43,13 +46,25 @@ public final class FishingPanel extends JPanel {
     private long castTime;
     private long catchTime;
 
+    /** Pesca senza menu principale (SoloPesca): la pausa mostra solo la scritta "IN PAUSA". */
     public FishingPanel(GameFacade facade) {
-        this(facade, GameClock.system(), () -> ThreadLocalRandom.current().nextInt(1400, 4001));
+        this(facade, new PauseMenu());
+    }
+
+    /** Pesca con il menu di pausa del menu principale (US-18). */
+    public FishingPanel(GameFacade facade, PauseMenu pauseMenu) {
+        this(facade, GameClock.system(), () -> ThreadLocalRandom.current().nextInt(1400, 4001),
+                pauseMenu);
     }
 
     public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs) {
+        this(facade, clock, waitMs, new PauseMenu());
+    }
+
+    public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs, PauseMenu pauseMenu) {
         this.facade = facade;
         this.waitMs = waitMs;
+        this.pauseMenu = pauseMenu;
         scene = new FishingScene();
         minigame = facade.openMinigame(clock, species -> newSpecies = true);
         zone = facade.getCurrentGame().getZone();
@@ -82,10 +97,10 @@ public final class FishingPanel extends JPanel {
         getActionMap().put("map", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) { toggleMap(); }
         });
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released P"), "pause");
-        getActionMap().put("pause", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { togglePause(); }
-        });
+        // Tasti fissi della pausa (US-18). Con la mappa aperta vale solo M, come prima.
+        PauseKeys.bind(this, () -> {
+            if (!mapOpen) pauseMenu.keyPressed();
+        }, pauseMenu::keyReleased);
     }
 
     public void onFrame() {
@@ -94,7 +109,10 @@ public final class FishingPanel extends JPanel {
 
     public void onFocusLost() {
         pressed = false;
-        facade.pauseGame();
+        pauseMenu.keyReleased();
+        // Cambiando finestra si apre il menu di pausa; con la mappa aperta la pesca e' gia' ferma.
+        if (mapOpen) facade.pauseGame();
+        else pauseMenu.open();
         repaint();
     }
 
@@ -109,10 +127,10 @@ public final class FishingPanel extends JPanel {
         repaint();
     }
 
+    // La targhetta in alto a destra e i tasti P/Esc usano lo stesso pulsante del menu di pausa.
     private void togglePause() {
         if (mapOpen) return;
-        if (facade.isPaused()) facade.resumeGame();
-        else facade.pauseGame();
+        pauseMenu.getPauseButton().click();
         repaint();
     }
 
