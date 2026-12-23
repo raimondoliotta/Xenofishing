@@ -1,0 +1,147 @@
+@startuml UserStory19
+
+title XenoFishing - HUD (US-19)
+
+' ---------------- Interfaccia HUD ----------------
+package "Interfaccia HUD" {
+  class HudView <<ConcreteSubscriber>> {
+    - zoneLabel : String
+    - rodLabel : String
+    - baitLabel : String
+    + show() : void
+    + update(g : Game) : void
+    + getZoneLabel() : String
+    + getRodLabel() : String
+    + getBaitLabel() : String
+  }
+}
+
+' ---------------- Facade + Singleton (solo aggiunte US-19) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + openHud() : HudView
+    + changeZone(z : Zone) : void
+    + equipRod(r : Rod) : void
+    + equipBait(b : Bait) : void
+  }
+}
+
+' ---------------- Partita (solo aggiunte US-19) ----------------
+package "Partita (Observer, Memento)" {
+  interface HudListener <<Subscriber>> {
+    + update(g : Game) : void
+  }
+
+  class Game <<Publisher, Originator>> {
+    - equippedRod : Rod
+    - equippedBait : Bait
+    - listeners : List<HudListener>
+    + subscribe(l : HudListener) : void
+    - notifyListeners() : void
+    + equipRod(r : Rod) : void
+    + equipBait(b : Bait) : void
+    + getEquippedRod() : Rod
+    + getEquippedBait() : Bait
+  }
+
+  class Inventory {
+    + {static} NUM_RODS : int = 4
+    + {static} NUM_BAITS : int = 4
+  }
+
+  enum Zone {
+    + getDisplayName() : String
+  }
+
+  enum Rod {
+    CANNA_BASE
+    CANNA_COBALTO
+    CANNA_FLUORESCENTE
+    CANNA_ABISSALE
+    + getIndex() : int
+    + getDisplayName() : String
+  }
+
+  enum Bait {
+    NESSUNA
+    ESCA_NEBBIE
+    ESCA_COBALTO
+    ESCA_FLUORESCENTE
+    ESCA_ABISSALE
+    + getIndex() : int
+    + getDisplayName() : String
+  }
+}
+
+' ---------------- Test (TDD) ----------------
+package "Test JUnit - Story #19" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class HudTest <<TestCase>> {
+    - facade : GameFacade
+    - hud : HudView
+    # setUp() : void
+    # tearDown() : void
+    + testInitialHudInPalafitta()
+    + testHudUpdatesOnZoneChange()
+    + testHudUpdatesOnRodChange()
+    + testHudUpdatesOnBaitChange()
+  }
+
+  class EquipmentTest <<TestCase>> {
+    - facade : GameFacade
+    # setUp() : void
+    # tearDown() : void
+    + testCannotEquipUnownedRodOrBait()
+    + testEquippedItemsSavedOnContinue()
+  }
+
+  class HudTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+HudListener <|.. HudView
+Game o-- HudListener : notifica
+
+' Facade e Partita
+GameFacade --> Game : currentGame
+GameFacade ..> HudView : <<creates>>
+Game *-- Inventory
+Game --> Zone
+Game --> Rod : equippedRod
+Game --> Bait : equippedBait
+
+' Test
+TestCase <|-- HudTest
+TestCase <|-- EquipmentTest
+HudTest ..> HudView
+HudTest ..> GameFacade
+EquipmentTest ..> GameFacade
+EquipmentTest ..> Game
+HudTestSuite o-- HudTest
+HudTestSuite o-- EquipmentTest
+
+note bottom of Rod
+  4 canne e 4 esche (1 per ogni zona di pesca;
+  nella Palafitta non si pesca).
+  Bait.NESSUNA serve quando nessuna esca
+  e' ancora equipaggiata a inizio partita.
+end note
+
+note top of HudTestSuite
+  Criteri di accettazione story #19:
+  - l'HUD e' visibile anche nella Palafitta
+  - mostra zona corrente, canna ed esca equipaggiate
+  - a inizio partita mostra "Palafitta",
+    "Canna Base" e "Nessuna esca"
+  - si aggiorna da solo cambiando zona, canna o esca
+  - l'equipaggiamento resta salvato con "Continua"
+end note
+
+@enduml
