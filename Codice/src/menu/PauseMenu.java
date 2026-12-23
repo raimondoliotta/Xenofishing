@@ -6,11 +6,13 @@ import facade.GameFacade;
  * Menu di pausa (US-18). Come MainMenu non dipende da Swing: i pulsanti sono Button
  * (Publisher dell'Observer) e la pausa vera passa dalla GameFacade. La schermata
  * la mostra il MainMenu, cosi' si puo' testare senza aprire finestre.
+ * Il pulsante Fishdex porta al Fishdex della pesca (US-06), lo stesso del tasto F.
  */
 public class PauseMenu {
 
     public static final String PAUSE_LABEL = "Pausa";
     public static final String CONTINUE_LABEL = MainMenu.CONTINUE_LABEL;
+    public static final String FISHDEX_LABEL = "Fishdex";
     public static final String KEYBINDINGS_LABEL = MainMenu.KEYBINDINGS_LABEL;
     public static final String MAIN_MENU_LABEL = "Menu principale";
     public static final String EXIT_LABEL = MainMenu.EXIT_LABEL;
@@ -18,6 +20,7 @@ public class PauseMenu {
     /** Pulsante fisso: la targhetta "P PAUSA" in alto a destra e i tasti P ed Esc. */
     private final Button pauseButton = new Button(PAUSE_LABEL);
     private final Button continueButton = new Button(CONTINUE_LABEL);
+    private final Button fishdexButton = new Button(FISHDEX_LABEL);
     private final Button keybindingsButton = new Button(KEYBINDINGS_LABEL);
     private final Button mainMenuButton = new Button(MAIN_MENU_LABEL);
     private final Button exitButton = new Button(EXIT_LABEL);
@@ -44,6 +47,7 @@ public class PauseMenu {
             keybindingsButton.subscribe(new KeybindingsListener(menu));
             mainMenuButton.subscribe(new BackToMenuListener(this));
             exitButton.subscribe(new ExitListener(menu));
+            fishdexButton.subscribe(new FishdexListener(this));
         }
     }
 
@@ -82,6 +86,19 @@ public class PauseMenu {
         }
     }
 
+    /**
+     * Va al Fishdex della pesca, lo stesso che si apre con F. Prima si chiude la pausa (la pesca
+     * torna sullo schermo), poi si apre il Fishdex: e' lui a tenere ferma la pesca finche' resta
+     * aperto, e chiudendolo si torna a pescare. Prima che Capitan Venny lo consegni non fa nulla.
+     */
+    public void openFishdex() {
+        if (!open || menu == null || !GameFacade.getInstance().hasFishdex()) {
+            return;
+        }
+        close();
+        menu.showFishdex();
+    }
+
     public boolean isOpen() {
         return open;
     }
@@ -111,6 +128,10 @@ public class PauseMenu {
 
     public Button getContinueButton() {
         return continueButton;
+    }
+
+    public Button getFishdexButton() {
+        return fishdexButton;
     }
 
     public Button getKeybindingsButton() {

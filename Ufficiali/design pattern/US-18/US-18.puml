@@ -6,9 +6,11 @@ title XenoFishing - Menu di pausa con tasti fissi (US-18)
 package "Menu di pausa (Observer)" {
   class PauseMenu {
     + {static} PAUSE_LABEL : String = "Pausa"
+    + {static} FISHDEX_LABEL : String = "Fishdex"
     + {static} MAIN_MENU_LABEL : String = "Menu principale"
     - pauseButton : Button
     - continueButton : Button
+    - fishdexButton : Button
     - keybindingsButton : Button
     - mainMenuButton : Button
     - exitButton : Button
@@ -20,11 +22,13 @@ package "Menu di pausa (Observer)" {
     + open() : void
     + close() : void
     + goToMainMenu() : void
+    + openFishdex() : void
     + isOpen() : boolean
     + keyPressed() : void
     + keyReleased() : void
     + getPauseButton() : Button
     + getContinueButton() : Button
+    + getFishdexButton() : Button
     + getKeybindingsButton() : Button
     + getMainMenuButton() : Button
     + getExitButton() : Button
@@ -59,6 +63,11 @@ package "Menu di pausa (Observer)" {
     + update(source : Button) : void
   }
 
+  class FishdexListener {
+    - pauseMenu : PauseMenu
+    + update(source : Button) : void
+  }
+
   class KeybindingsListener <<riuso US-03>> {
     - menu : MainMenu
     + update(source : Button) : void
@@ -82,6 +91,7 @@ package "Schermate e tasti fissi (Swing)" {
     + showPauseMenu() : void
     + hidePauseMenu() : void
     + showMainMenu() : void
+    + showFishdex() : void
     + showKeybindings() : void
     + showExitConfirm() : boolean
   }
@@ -89,9 +99,12 @@ package "Schermate e tasti fissi (Swing)" {
   class FishingPanel <<View>> {
     ~ {static} PAUSE_BUTTON : Rectangle
     - pauseMenu : PauseMenu
+    - fishdex : FishdexView
     + FishingPanel(facade : GameFacade, pauseMenu : PauseMenu)
     + onFocusLost() : void
+    + openFishdex() : void
     - togglePause() : void
+    - toggleFishdex() : void
   }
 
   class PauseKeys <<final>> {
@@ -116,6 +129,17 @@ package "Facade (Singleton)" {
     + exitGame() : void
     + hasExistingSave() : boolean
     + continueGame() : Game
+    + hasFishdex() : boolean
+    + openFishdex() : FishdexView
+  }
+}
+
+' ---------------- Fishdex (US-06, gia' esistente) ----------------
+package "Fishdex (US-06)" {
+  class FishdexView <<riuso US-06>> {
+    + open() : void
+    + close() : void
+    + isOpen() : boolean
   }
 }
 
@@ -153,6 +177,8 @@ package "Test JUnit - Story #18" {
     + testPauseButtonAgainCloses()
     + testContinueResumesWhereLeft()
     + testKeybindingsShowsSameList()
+    + testFishdexButtonGoesToFishdex()
+    + testFishdexButtonBeforeVennyDoesNothing()
     + testMainMenuButtonGoesBackKeepingSave()
     + testExitAsksConfirmAndExits()
     + testExitRefusedKeepsMenuOpen()
@@ -175,6 +201,9 @@ package "Test JUnit - Story #18" {
     + testHudButtonOpensPauseScreen()
     + testPauseKeyIgnoredWhileMapOpen()
     + testFocusLostOpensPauseScreen()
+    + testFishdexButtonOpensFishingFishdex()
+    + testPauseKeyIgnoredWhileFishdexOpen()
+    + testFocusLostKeepsFishdexOpen()
     + testTimeFrozenWhilePaused()
   }
 
@@ -189,32 +218,38 @@ package "Test JUnit - Story #18" {
 
 ' ===================== RELAZIONI ===========================
 ' Observer
-PauseMenu *-- "5" Button
+PauseMenu *-- "6" Button
 Button o-- ButtonListener : notifica
 ButtonListener <|.. PauseListener
 ButtonListener <|.. ResumeListener
 ButtonListener <|.. BackToMenuListener
+ButtonListener <|.. FishdexListener
 ButtonListener <|.. KeybindingsListener
 ButtonListener <|.. ExitListener
 PauseListener --> PauseMenu : open() / close()
 ResumeListener --> PauseMenu : close()
 BackToMenuListener --> PauseMenu : goToMainMenu()
+FishdexListener --> PauseMenu : openFishdex()
 KeybindingsListener --> MainMenu : showKeybindings()
 ExitListener --> MainMenu : showExitConfirm()
 ExitListener --> GameFacade : exitGame()
 
 ' Schermate e tasti fissi
 MainMenu *-- PauseMenu
-PauseMenu --> MainMenu : showPauseMenu()\nhidePauseMenu()\nshowMainMenu()
+PauseMenu --> MainMenu : showPauseMenu()\nhidePauseMenu()\nshowMainMenu()\nshowFishdex()
 MainMenu ..> FishingPanel : <<creates>>
+MainMenu --> FishingPanel : openFishdex()
 MainMenu ..> PauseKeys : bind()
 MainMenu ..> Keybindings : getAll()
 FishingPanel --> PauseMenu : keyPressed()\ngetPauseButton().click()
 FishingPanel ..> PauseKeys : bind()
 
-' Facade / State
-PauseMenu --> GameFacade : pauseGame()\nresumeGame()
+' Facade / State / Fishdex
+PauseMenu --> GameFacade : pauseGame()\nresumeGame()\nhasFishdex()
 GameFacade --> FishingMinigame : pause() / resume()
+FishingPanel --> GameFacade : openFishdex()
+GameFacade ..> FishdexView : <<creates>>
+FishingPanel --> FishdexView : disegna / chiude
 
 ' Test
 TestCase <|-- PauseMenuTest
@@ -243,17 +278,22 @@ note top of PauseMenuTestSuite
   - Menu principale torna al menu iniziale, il salvataggio resta
   - EXIT chiede conferma e chiude senza sovrascrivere il salvataggio
   - se la finestra perde il focus la pausa si apre da sola
+  - Fishdex chiude la pausa e apre il Fishdex della pesca, lo stesso del tasto F;
+    chiudendolo si torna a pescare. Prima che Capitan Venny lo consegni non fa nulla
+  - con il Fishdex aperto P, Esc e la targhetta della pausa non fanno nulla,
+    e perdere il focus non lo copre con la pausa
 end note
 
 legend bottom
   <b>Note</b>
-  - Schermata di pausa provvisoria: sfondo nero e gli stessi bottoni del menu principale
-    (CONTINUE, EXIT, tastiera) piu' il bottone di testo "Menu principale".
-    La grafica definitiva arrivera' dopo.
+  - Schermata di pausa provvisoria: sfondo nero, CONTINUE ed EXIT grandi la meta' di quelli
+    del menu principale (216x60), i bottoni di testo "Fishdex" e "Menu principale" (100x20)
+    e la tastiera nello stesso angolo. La grafica definitiva arrivera' dopo.
   - Il menu di pausa realizza anche la US-05 (pausa in qualsiasi momento): la pausa vera
     resta in FishingMinigame e passa dalla GameFacade.
-  - (da fare) Inventario e Fishdex della US-18 seguiranno lo stesso schema:
-    un tasto fisso e un pulsante fisso nell'HUD che aprono la loro schermata.
+  - Fishdex: e' quello della US-06 (FishdexView, disegnato dal pannello di pesca), che ha
+    gia' il suo tasto fisso F e la targhetta fissa "F FISHDEX" nell'HUD.
+  - (da fare) L'inventario della US-18 seguira' lo stesso schema.
   - PauseMenu() senza MainMenu (SoloPesca, test della pesca): funzionano solo Pausa e Continua.
 endlegend
 

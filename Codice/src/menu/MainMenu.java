@@ -179,6 +179,17 @@ public class MainMenu {
         mostraPannello(menuPanel);
     }
 
+    /**
+     * Apre il Fishdex della pesca, appena tornata sullo schermo dopo la pausa
+     * (vedi {@link PauseMenu#openFishdex()}). Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showFishdex() {
+        if (frame == null || fishingPanel == null) {
+            return;
+        }
+        fishingPanel.openFishdex();
+    }
+
     private void mostraPannello(JPanel panel) {
         frame.setContentPane(panel);
         frame.revalidate();
@@ -212,7 +223,15 @@ public class MainMenu {
     private static final int ALTEZZA = 720;
     /** Fattore di scala delle immagini dei pulsanti (864x240 -> 432x120). */
     private static final double SCALA_BOTTONI = 0.5;
+    /** Nel menu di pausa i pulsanti con immagine sono la meta' di quelli del menu principale (216x60). */
+    private static final double SCALA_PAUSA = SCALA_BOTTONI / 2;
     private static final int SPAZIO_BOTTONI = 20;
+    /** Pulsante di testo, per le voci senza immagine o se un'immagine manca. */
+    private static final Dimension TESTO_NORMALE = new Dimension(200, 40);
+    private static final int FONT_NORMALE = 16;
+    /** Pulsante di testo del menu di pausa, meta' di quello normale (con 8 punti non si leggerebbe). */
+    private static final Dimension TESTO_PAUSA = new Dimension(100, 20);
+    private static final int FONT_PAUSA = 10;
     /** Distanza del bottone "Comandi" dai bordi in basso a destra. */
     private static final int MARGINE_ANGOLO = 20;
     /** Immagine del bottone "Comandi" (se manca si usa un pulsante testuale). */
@@ -268,7 +287,8 @@ public class MainMenu {
 
     /**
      * Schermata provvisoria del menu di pausa: sfondo nero e gli stessi pulsanti del menu
-     * principale (Continua, Esci, Comandi nello stesso angolo). La grafica definitiva verra' dopo.
+     * principale (Continua ed Esci grandi la meta', Comandi nello stesso angolo), piu' Fishdex
+     * e Menu principale. La grafica definitiva verra' dopo.
      */
     private JPanel creaSchermataPausa(BufferedImage continua, BufferedImage esci,
                                       BufferedImage comandi) {
@@ -282,10 +302,11 @@ public class MainMenu {
 
         disponi(schermata,
                 colonna(titolo,
-                        creaBottone(continua, SCALA_BOTTONI, pauseMenu.getContinueButton()),
-                        // Per "Menu principale" non c'e' un'immagine: pulsante di testo.
-                        creaBottone(null, 1.0, pauseMenu.getMainMenuButton()),
-                        creaBottone(esci, SCALA_BOTTONI, pauseMenu.getExitButton())),
+                        creaBottone(continua, SCALA_PAUSA, pauseMenu.getContinueButton()),
+                        // Fishdex e Menu principale non hanno un'immagine: pulsanti di testo.
+                        creaBottoneTesto(pauseMenu.getFishdexButton(), TESTO_PAUSA, FONT_PAUSA),
+                        creaBottoneTesto(pauseMenu.getMainMenuButton(), TESTO_PAUSA, FONT_PAUSA),
+                        creaBottone(esci, SCALA_PAUSA, pauseMenu.getExitButton())),
                 creaBottone(comandi, 1.0, pauseMenu.getKeybindingsButton()));
 
         // Tasti fissi: P ed Esc chiudono la pausa anche da qui.
@@ -334,30 +355,37 @@ public class MainMenu {
      * L'immagine viene scalata di {@code fattore}; se manca ripiega su un normale pulsante testuale.
      */
     private JButton creaBottone(BufferedImage immagine, double fattore, Button button) {
-        JButton bottone;
         if (immagine == null) {
-            bottone = new JButton(button.getLabel());
-            bottone.setFont(new Font("SansSerif", Font.PLAIN, 16));
-            Dimension d = new Dimension(200, 40);
-            bottone.setPreferredSize(d);
-            bottone.setMaximumSize(d);
-        } else {
-            BufferedImage base = scala(immagine, fattore);
-            bottone = new JButton(new ImageIcon(base));
-            bottone.setRolloverIcon(new ImageIcon(luminosita(base, 1.2f)));
-            bottone.setPressedIcon(new ImageIcon(luminosita(base, 0.8f)));
-            bottone.setDisabledIcon(new ImageIcon(disabilitata(base)));
-            bottone.setToolTipText(button.getLabel());
-            bottone.setBorderPainted(false);
-            bottone.setContentAreaFilled(false);
-            bottone.setFocusPainted(false);
-            bottone.setOpaque(false);
-            bottone.setRolloverEnabled(true);
-            bottone.setBorder(null);
-            Dimension d = new Dimension(base.getWidth(), base.getHeight());
-            bottone.setPreferredSize(d);
-            bottone.setMaximumSize(d);
+            return creaBottoneTesto(button, TESTO_NORMALE, FONT_NORMALE);
         }
+        BufferedImage base = scala(immagine, fattore);
+        JButton bottone = new JButton(new ImageIcon(base));
+        bottone.setRolloverIcon(new ImageIcon(luminosita(base, 1.2f)));
+        bottone.setPressedIcon(new ImageIcon(luminosita(base, 0.8f)));
+        bottone.setDisabledIcon(new ImageIcon(disabilitata(base)));
+        bottone.setToolTipText(button.getLabel());
+        bottone.setBorderPainted(false);
+        bottone.setContentAreaFilled(false);
+        bottone.setFocusPainted(false);
+        bottone.setOpaque(false);
+        bottone.setRolloverEnabled(true);
+        bottone.setBorder(null);
+        return collega(bottone, new Dimension(base.getWidth(), base.getHeight()), button);
+    }
+
+    /** Pulsante di testo grande {@code misura}, per le voci senza immagine (o se l'immagine manca). */
+    private static JButton creaBottoneTesto(Button button, Dimension misura, int font) {
+        JButton bottone = new JButton(button.getLabel());
+        bottone.setFont(new Font("SansSerif", Font.PLAIN, font));
+        // Senza margini il testo sta anche nei pulsanti piccoli del menu di pausa.
+        bottone.setMargin(new Insets(0, 0, 0, 0));
+        return collega(bottone, new Dimension(misura), button);
+    }
+
+    /** Misura fissa e centrato nella colonna; il click passa al Button del modello. */
+    private static JButton collega(JButton bottone, Dimension misura, Button button) {
+        bottone.setPreferredSize(misura);
+        bottone.setMaximumSize(misura);
         bottone.setAlignmentX(JComponent.CENTER_ALIGNMENT);
         bottone.setEnabled(button.isEnabled());
         bottone.addActionListener(e -> button.click());

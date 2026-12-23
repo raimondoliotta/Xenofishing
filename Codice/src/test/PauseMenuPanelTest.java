@@ -6,6 +6,7 @@ import fishing.FishingPanel;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import javax.swing.InputMap;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
@@ -33,6 +34,8 @@ public class PauseMenuPanelTest extends TestCase {
         MainMenu menu = new MainMenu() {
             @Override public void showPauseMenu() { pauseScreenShown = true; }
             @Override public void hidePauseMenu() { pauseScreenShown = false; }
+            // Come il MainMenu vero: il Fishdex e' quello della pesca.
+            @Override public void showFishdex() { panel.openFishdex(); }
         };
         pause = menu.getPauseMenu();
         SwingUtilities.invokeAndWait(() -> {
@@ -50,6 +53,18 @@ public class PauseMenuPanelTest extends TestCase {
 
     private void releasePauseKey() {
         panel.getActionMap().get(PauseKeys.RELEASE).actionPerformed(null);
+    }
+
+    private void fishdexKey() {
+        panel.getActionMap().get("fishdex").actionPerformed(null);
+    }
+
+    private int[] pixels() {
+        BufferedImage image = new BufferedImage(480, 270, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        panel.paint(g);
+        g.dispose();
+        return image.getRGB(0, 0, 480, 270, null, 0, 480);
     }
 
     private void drawAfter(long time) {
@@ -119,6 +134,54 @@ public class PauseMenuPanelTest extends TestCase {
             assertTrue(pause.isOpen());
             assertTrue(game.isPaused());
             assertTrue(pauseScreenShown);
+        });
+    }
+
+    public void testFishdexButtonOpensFishingFishdex() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameFacade.getInstance().giveFishdex();
+            int[] sea = pixels();
+            pressPauseKey();
+            releasePauseKey();
+            pause.getFishdexButton().click();
+            assertFalse(pause.isOpen());
+            assertFalse(pauseScreenShown);
+            assertTrue("il Fishdex tiene ferma la pesca", game.isPaused());
+            assertFalse("si vede il Fishdex", Arrays.equals(sea, pixels()));
+
+            fishdexKey(); // F lo chiude, come quando lo si apre durante la pesca
+            assertFalse("chiudendo il Fishdex si torna a pescare", game.isPaused());
+            assertTrue(Arrays.equals(sea, pixels()));
+            pressPauseKey();
+            assertTrue("la pausa si riapre con un solo P", pause.isOpen());
+        });
+    }
+
+    public void testPauseKeyIgnoredWhileFishdexOpen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameFacade.getInstance().giveFishdex();
+            fishdexKey();
+            pressPauseKey();
+            releasePauseKey();
+            click(420, 20); // dove c'era la targhetta "P PAUSA", ora coperta dal Fishdex
+            assertFalse(pause.isOpen());
+            assertFalse(pauseScreenShown);
+            assertTrue(game.isPaused());
+            fishdexKey();
+            assertFalse(game.isPaused());
+        });
+    }
+
+    public void testFocusLostKeepsFishdexOpen() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GameFacade.getInstance().giveFishdex();
+            fishdexKey();
+            panel.onFocusLost();
+            assertFalse("il menu di pausa non copre il Fishdex", pause.isOpen());
+            assertFalse(pauseScreenShown);
+            assertTrue(game.isPaused());
+            fishdexKey();
+            assertFalse(game.isPaused());
         });
     }
 

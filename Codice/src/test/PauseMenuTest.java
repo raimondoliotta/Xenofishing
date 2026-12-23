@@ -2,6 +2,7 @@ package test;
 
 import facade.GameFacade;
 import fishing.FishingMinigame;
+import fishing.NewSpeciesNotifier;
 import junit.framework.TestCase;
 import menu.Keybindings;
 import menu.MainMenu;
@@ -19,6 +20,7 @@ public class PauseMenuTest extends TestCase {
     private PauseMenu pause;
 
     private boolean pauseScreenShown;
+    private boolean fishdexShown;
     private boolean keybindingsShown;
     private boolean mainMenuShown;
     private boolean confirmAsked;
@@ -34,9 +36,10 @@ public class PauseMenuTest extends TestCase {
         facade.setExitHandler(exitHandler);
         facade.newGame();
         clock = new FakeGameClock();
-        minigame = facade.openMinigame(clock, species -> { });
+        minigame = facade.openMinigame(clock, new NewSpeciesNotifier());
 
         pauseScreenShown = false;
+        fishdexShown = false;
         keybindingsShown = false;
         mainMenuShown = false;
         confirmAsked = false;
@@ -50,6 +53,11 @@ public class PauseMenuTest extends TestCase {
             @Override
             public void hidePauseMenu() {
                 pauseScreenShown = false;
+            }
+
+            @Override
+            public void showFishdex() {
+                fishdexShown = true;
             }
 
             @Override
@@ -81,6 +89,7 @@ public class PauseMenuTest extends TestCase {
         assertEquals(MainMenu.KEYBINDINGS_LABEL, pause.getKeybindingsButton().getLabel());
         assertEquals(MainMenu.EXIT_LABEL, pause.getExitButton().getLabel());
         assertEquals("Menu principale", pause.getMainMenuButton().getLabel());
+        assertEquals("Fishdex", pause.getFishdexButton().getLabel());
     }
 
     public void testStartsClosed() {
@@ -129,6 +138,24 @@ public class PauseMenuTest extends TestCase {
         assertTrue(keybindingsShown);
         assertTrue("dopo i Comandi si resta in pausa", pause.isOpen());
         assertTrue(facade.isPaused());
+    }
+
+    public void testFishdexButtonGoesToFishdex() {
+        facade.giveFishdex();
+        pause.getPauseButton().click();
+        pause.getFishdexButton().click();
+        assertTrue(fishdexShown);
+        assertFalse("la pausa si chiude: il Fishdex e' quello della pesca", pause.isOpen());
+        assertFalse(pauseScreenShown);
+    }
+
+    public void testFishdexButtonBeforeVennyDoesNothing() {
+        pause.getPauseButton().click();
+        pause.getFishdexButton().click();
+        assertFalse("Capitan Venny non ha ancora consegnato il Fishdex", fishdexShown);
+        assertTrue(pause.isOpen());
+        assertTrue(facade.isPaused());
+        assertTrue(pauseScreenShown);
     }
 
     public void testMainMenuButtonGoesBackKeepingSave() {
@@ -188,11 +215,13 @@ public class PauseMenuTest extends TestCase {
     }
 
     public void testWithoutMainMenuOnlyPauseAndContinue() {
+        facade.giveFishdex();
         PauseMenu solo = new PauseMenu();
         solo.getPauseButton().click();
         assertTrue(solo.isOpen());
         assertTrue(facade.isPaused());
 
+        solo.getFishdexButton().click();
         solo.getKeybindingsButton().click();
         solo.getMainMenuButton().click();
         solo.getExitButton().click();

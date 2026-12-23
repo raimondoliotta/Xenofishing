@@ -105,10 +105,14 @@ public final class FishingPanel extends JPanel {
         getActionMap().put("map", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) { toggleMap(); }
         });
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released P"), "pause");
-        getActionMap().put("pause", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { togglePause(); }
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released F"), "fishdex");
+        getActionMap().put("fishdex", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { toggleFishdex(); }
         });
+        // Tasti fissi della pausa (US-18). Con la mappa o il Fishdex aperti non fanno nulla.
+        PauseKeys.bind(this, () -> {
+            if (!mapOpen && !isFishdexOpen()) pauseMenu.keyPressed();
+        }, pauseMenu::keyReleased);
     }
 
     public void onFrame() {
@@ -118,8 +122,9 @@ public final class FishingPanel extends JPanel {
     public void onFocusLost() {
         pressed = false;
         pauseMenu.keyReleased();
-        // Cambiando finestra si apre il menu di pausa; con la mappa aperta la pesca e' gia' ferma.
-        if (mapOpen) facade.pauseGame();
+        // Cambiando finestra si apre il menu di pausa; con la mappa o il Fishdex aperti
+        // la pesca e' gia' ferma e la schermata resta quella.
+        if (mapOpen || isFishdexOpen()) facade.pauseGame();
         else pauseMenu.open();
         repaint();
     }
@@ -147,6 +152,11 @@ public final class FishingPanel extends JPanel {
 
     private boolean isFishdexOpen() { return fishdex != null && fishdex.isOpen(); }
 
+    /** Apre il Fishdex come il tasto F (lo usa il menu di pausa); se e' gia' aperto non fa nulla. */
+    public void openFishdex() {
+        if (!isFishdexOpen()) toggleFishdex();
+    }
+
     private void clickFishdex(int x, int y) {
         if (FishingScene.CLOSE_FISHDEX.contains(x, y)) {
             toggleFishdex();
@@ -171,9 +181,8 @@ public final class FishingPanel extends JPanel {
 
     // La targhetta in alto a destra e i tasti P/Esc usano lo stesso pulsante del menu di pausa.
     private void togglePause() {
-        if (mapOpen) return;
-        if (facade.isPaused()) facade.resumeGame();
-        else facade.pauseGame();
+        if (mapOpen || isFishdexOpen()) return;
+        pauseMenu.getPauseButton().click();
         repaint();
     }
 
