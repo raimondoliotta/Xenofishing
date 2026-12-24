@@ -14,7 +14,7 @@ public final class Asset {
     /**
      * Cerca una sottocartella degli asset (es. "asset/menu") partendo dalla directory
      * di lavoro e dalla posizione delle classi compilate, cosi' funziona sia da
-     * Codice/ sia dalla radice del progetto.
+     * Codice/ sia dalla radice del progetto, sia dalla cartella che la contiene.
      *
      * @return la cartella trovata, oppure null se non esiste
      */
@@ -22,6 +22,7 @@ public final class Asset {
         List<File> candidati = new ArrayList<>();
         candidati.add(new File(sottocartella));
         candidati.add(new File("..", sottocartella));
+        candidati.add(new File("Xenofishing", sottocartella)); // dalla cartella che contiene il progetto
         try {
             File dir = new File(Asset.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());

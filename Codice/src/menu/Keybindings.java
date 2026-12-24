@@ -20,6 +20,7 @@ public final class Keybindings {
         m.put("P", "Apri e chiudi il menu di pausa");
         m.put("M", "Apri o chiudi la mappa");
         m.put("F", "Apri o chiudi il Fishdex");
+        m.put("F11", "Entra o esci dallo schermo intero");
         COMANDI = Collections.unmodifiableMap(m);
     }
 

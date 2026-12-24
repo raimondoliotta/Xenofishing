@@ -195,6 +195,20 @@ public class FishingPanelTest extends TestCase {
         });
     }
 
+    public void testClicksFollowPanelSize() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (int[] size : new int[][] {{2560, 1440}, {1280, 720}, {640, 360}}) {
+                panel.setSize(size[0], size[1]);
+                int x = 420 * size[0] / 480;
+                int y = 20 * size[1] / 270;
+                click(x, y); // targhetta "P PAUSA"
+                assertTrue(size[0] + "x" + size[1], game.isPaused());
+                click(x, y);
+                assertFalse(size[0] + "x" + size[1], game.isPaused());
+            }
+        });
+    }
+
     public void testLateClickOnFloatDoesNotRecast() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             bite();

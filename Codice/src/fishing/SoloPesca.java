@@ -1,7 +1,5 @@
 package fishing;
 
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +7,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import facade.GameFacade;
+import finestra.Finestra;
 import salvataggio.FileStorage;
 
 /** Avvio diretto del minigioco in una partita temporanea indipendente. */
@@ -25,17 +24,10 @@ public final class SoloPesca {
             facade.giveFishdex(); // Qui non c'e' il dialogo con Capitan Venny.
 
             FishingPanel panel = new FishingPanel(facade);
-            JFrame frame = new JFrame("Xenofishing - Solo pesca");
+            Finestra frame = new Finestra("Xenofishing - Solo pesca");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setContentPane(panel);
-            frame.addWindowFocusListener(new WindowAdapter() {
-                @Override public void windowLostFocus(WindowEvent event) {
-                    panel.onFocusLost();
-                }
-            });
-            frame.setResizable(false);
-            frame.pack();
-            frame.setLocationRelativeTo(null);
+            frame.quandoPerdeIlFocus(panel::onFocusLost);
+            frame.mostra(panel);
             frame.setVisible(true);
         });
     }
