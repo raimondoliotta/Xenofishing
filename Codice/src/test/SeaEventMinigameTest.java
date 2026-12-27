@@ -25,7 +25,11 @@ public class SeaEventMinigameTest extends TestCase {
 
     private void open(int number) {
         percent = new FakePercent(number);
+<<<<<<< HEAD
         minigame = new FishingMinigame(FishingFixtures.session(Zone.FOSSA_DELLE_NEBBIE), clock,
+=======
+        minigame = new FishingMinigame(new FishingSession(Zone.FOSSA_DELLE_NEBBIE), clock,
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
                 new SeaEventGenerator(percent));
     }
 
@@ -36,7 +40,11 @@ public class SeaEventMinigameTest extends TestCase {
 
     // Lancio OTTIMO (bersaglio base di 102 pixel) con attesa base di 1500 ms.
     private void stopCast() {
+<<<<<<< HEAD
         minigame.cast(1500);
+=======
+        minigame.cast("Pesce lanterna", 1500);
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         drawAfter(1000);
         minigame.pull();
     }
@@ -55,7 +63,11 @@ public class SeaEventMinigameTest extends TestCase {
     public void testTideHitAreaIsNarrower() {
         stopCast();
         drawAfter(750);
+<<<<<<< HEAD
         long sweep = minigame.strikeSweepMs();
+=======
+        long sweep = FishingMinigame.STRIKE_SWEEP_MS;
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         long previousPhase = 0;
         boolean[] expected = {false, true, true, false, true};
         for (int i = 0; i < expected.length; i++) {
@@ -91,7 +103,11 @@ public class SeaEventMinigameTest extends TestCase {
     public void testEventDoesNotChangeDuringAttempt() {
         stopCast();
         SeaEvent event = minigame.seaEvent();
+<<<<<<< HEAD
         minigame.cast(1500); // Ignorato: il tentativo è già in corso.
+=======
+        minigame.cast("Altro pesce", 1500); // Ignorato: il tentativo è già in corso.
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         drawAfter(750);
         for (int i = 0; i < 3; i++) {
             assertSame(event, minigame.seaEvent());
@@ -105,7 +121,11 @@ public class SeaEventMinigameTest extends TestCase {
         for (int cast = 1; cast <= 3; cast++) {
             minigame.pause();
             clock.advance(60000);
+<<<<<<< HEAD
             minigame.cast(1500); // In pausa non si lancia.
+=======
+            minigame.cast("Pesce lanterna", 1500); // In pausa non si lancia.
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
             assertFalse(minigame.isCasting());
             minigame.resume();
             stopCast();
@@ -117,7 +137,11 @@ public class SeaEventMinigameTest extends TestCase {
     }
 
     public void testWithoutGeneratorSeaIsAlwaysCalm() {
+<<<<<<< HEAD
         minigame = new FishingMinigame(FishingFixtures.session(Zone.FOSSA_DELLE_NEBBIE), clock);
+=======
+        minigame = new FishingMinigame(new FishingSession(Zone.FOSSA_DELLE_NEBBIE), clock);
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         assertTrue(minigame.seaEvent() instanceof CalmSea);
         for (int cast = 0; cast < 20; cast++) {
             stopCast();

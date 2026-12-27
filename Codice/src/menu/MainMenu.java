@@ -1,12 +1,12 @@
 package menu;
 
 import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.RenderingHints;
@@ -20,16 +20,15 @@ import java.io.IOException;
 import java.util.Map;
 
 import javax.imageio.ImageIO;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import facade.GameFacade;
+import finestra.Finestra;
 import fishing.FishingPanel;
 import intro.Intro;
 import intro.IntroPanel;
@@ -50,9 +49,16 @@ public class MainMenu {
     private final Button continueButton;
     private final Button exitButton;
     private final Button keybindingsButton;
+    private final PauseMenu pauseMenu;
 
-    private JFrame frame;
+    private Finestra frame;
     private JButton continueSwingButton;
+    /** Schermata con i pulsanti del menu: si rimette quando si torna dal menu di pausa. */
+    private JPanel menuPanel;
+    /** Schermata provvisoria del menu di pausa (sfondo nero e pulsanti gia' esistenti). */
+    private JPanel pausePanel;
+    /** Pesca in corso: torna sullo schermo quando la pausa finisce. */
+    private FishingPanel fishingPanel;
 
     public MainMenu() {
         newGameButton = new Button(NEW_GAME_LABEL);
@@ -64,6 +70,8 @@ public class MainMenu {
         continueButton.subscribe(new ContinueListener(this));
         exitButton.subscribe(new ExitListener(this));
         keybindingsButton.subscribe(new KeybindingsListener(this));
+
+        pauseMenu = new PauseMenu(this);
 
         refresh();
     }
@@ -127,22 +135,53 @@ public class MainMenu {
         if (frame == null) {
             return;
         }
-        IntroPanel panel = new IntroPanel(intro);
-        panel.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
-        mostraPannello(panel);
-        panel.start();
+        frame.mostra(new IntroPanel(intro));
     }
 
     public void showFishing() {
         if (frame == null) return;
-        mostraPannello(new FishingPanel(GameFacade.getInstance()));
+        fishingPanel = new FishingPanel(GameFacade.getInstance(), pauseMenu);
+        frame.mostra(fishingPanel);
     }
 
-    private void mostraPannello(JPanel panel) {
-        frame.setContentPane(panel);
-        frame.revalidate();
-        frame.repaint();
-        panel.requestFocusInWindow();
+    /**
+     * Mostra la schermata di pausa al posto della pesca (vedi {@link PauseMenu}).
+     * Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showPauseMenu() {
+        if (frame == null) {
+            return;
+        }
+        frame.mostra(pausePanel);
+    }
+
+    /** Toglie la schermata di pausa e rimette la pesca. Senza finestra non fa nulla. */
+    public void hidePauseMenu() {
+        if (frame == null || fishingPanel == null) {
+            return;
+        }
+        frame.mostra(fishingPanel);
+    }
+
+    /** Torna alla schermata con i pulsanti del menu. Senza finestra non fa nulla. */
+    public void showMainMenu() {
+        if (frame == null) {
+            return;
+        }
+        refresh();
+        fishingPanel = null;
+        frame.mostra(menuPanel);
+    }
+
+    /**
+     * Apre il Fishdex della pesca, appena tornata sullo schermo dopo la pausa
+     * (vedi {@link PauseMenu#openFishdex()}). Senza finestra (es. nei test) non fa nulla.
+     */
+    public void showFishdex() {
+        if (frame == null || fishingPanel == null) {
+            return;
+        }
+        fishingPanel.openFishdex();
     }
 
     public Button getNewGameButton() {
@@ -161,22 +200,35 @@ public class MainMenu {
         return keybindingsButton;
     }
 
+    public PauseMenu getPauseMenu() {
+        return pauseMenu;
+    }
+
     // ------------------------- parte grafica -------------------------
 
-    private static final int LARGHEZZA = 1280;
-    private static final int ALTEZZA = 720;
+    // Le misure valgono per una finestra 1280 x 720: SchermataPulsanti le adatta alle altre.
+
     /** Fattore di scala delle immagini dei pulsanti (864x240 -> 432x120). */
     private static final double SCALA_BOTTONI = 0.5;
-    private static final int SPAZIO_BOTTONI = 20;
-    /** Distanza del bottone "Comandi" dai bordi in basso a destra. */
-    private static final int MARGINE_ANGOLO = 20;
+    /** Nel menu di pausa i pulsanti con immagine sono la meta' di quelli del menu principale (216x60). */
+    private static final double SCALA_PAUSA = SCALA_BOTTONI / 2;
+    /** Pulsante di testo, per le voci senza immagine o se un'immagine manca. */
+    private static final Dimension TESTO_NORMALE = new Dimension(200, 40);
+    private static final int FONT_NORMALE = 16;
+    /** Pulsante di testo del menu di pausa, meta' di quello normale (con 8 punti non si leggerebbe). */
+    private static final Dimension TESTO_PAUSA = new Dimension(100, 20);
+    private static final int FONT_PAUSA = 10;
     /** Immagine del bottone "Comandi" (se manca si usa un pulsante testuale). */
     private static final String IMMAGINE_COMANDI = "Keyboardsettings.jpeg";
     /** Larghezza in pixel del bottone "Comandi" (l'immagine sorgente e' 2048x2048). */
     private static final int LATO_COMANDI = 48;
+    /** Ingrandendo la pixel art i pixel restano netti. */
+    private static final Object NETTA = RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR;
+    /** Per l'immagine di "Comandi", gia' sfumata da riduci. */
+    private static final Object SFUMATA = RenderingHints.VALUE_INTERPOLATION_BILINEAR;
 
-    private JFrame buildFrame() {
-        JFrame f = new JFrame("Xeno Fishing");
+    private Finestra buildFrame() {
+        Finestra f = new Finestra("Xeno Fishing");
         f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         f.addWindowListener(new WindowAdapter() {
             @Override
@@ -184,118 +236,124 @@ public class MainMenu {
                 exitButton.click(); // la X della finestra si comporta come "Esci"
             }
         });
-        f.addWindowFocusListener(new WindowAdapter() {
-            @Override
-            public void windowLostFocus(WindowEvent e) {
-                if (f.getContentPane() instanceof FishingPanel panel) {
-                    panel.onFocusLost();
-                }
+        f.quandoPerdeIlFocus(() -> {
+            pauseMenu.keyReleased();
+            if (f.getSchermata() instanceof FishingPanel panel) {
+                panel.onFocusLost();
             }
         });
-        f.setResizable(false);
 
         File cartella = Asset.trovaCartella("asset/menu");
-        JPanel sfondo = new SfondoPanel(caricaSfondo(cartella, "sfondo_menu.gif"));
-        sfondo.setPreferredSize(new Dimension(LARGHEZZA, ALTEZZA));
-        sfondo.setLayout(new GridBagLayout());
-
-        JPanel colonna = new JPanel();
-        colonna.setOpaque(false);
-        colonna.setLayout(new BoxLayout(colonna, BoxLayout.Y_AXIS));
-
-        continueSwingButton = creaBottone(caricaImmagine(cartella, "bottone_continue.png"),
-                SCALA_BOTTONI, continueButton);
-
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_new_game.png"),
-                SCALA_BOTTONI, newGameButton));
-        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
-        colonna.add(continueSwingButton);
-        colonna.add(Box.createVerticalStrut(SPAZIO_BOTTONI));
-        colonna.add(creaBottone(caricaImmagine(cartella, "bottone_exit.png"),
-                SCALA_BOTTONI, exitButton));
-
-        // Colonna e bottone "Comandi" condividono l'unica cella, che occupa tutto lo sfondo:
-        // la colonna resta centrata, il bottone va nell'angolo in basso a destra.
-        GridBagConstraints cella = new GridBagConstraints();
-        cella.gridx = 0;
-        cella.gridy = 0;
-        cella.weightx = 1;
-        cella.weighty = 1;
-
-        cella.anchor = GridBagConstraints.CENTER;
-        sfondo.add(colonna, cella);
-
-        cella.anchor = GridBagConstraints.LAST_LINE_END;
-        cella.insets = new Insets(0, 0, MARGINE_ANGOLO, MARGINE_ANGOLO);
+        // Le immagini di Continua, Esci e Comandi servono anche alla schermata di pausa.
+        BufferedImage immagineContinua = caricaImmagine(cartella, "bottone_continue.png");
+        BufferedImage immagineEsci = caricaImmagine(cartella, "bottone_exit.png");
         BufferedImage immagineComandi = caricaImmagine(cartella, IMMAGINE_COMANDI);
         if (immagineComandi != null) {
-            immagineComandi = riduci(immagineComandi, LATO_COMANDI);
+            // Grande il doppio, cosi' resta nitida anche a schermo intero.
+            immagineComandi = riduci(immagineComandi, 2 * LATO_COMANDI);
         }
-        sfondo.add(creaBottone(immagineComandi, 1.0, keybindingsButton), cella);
 
-        f.setContentPane(sfondo);
-        f.pack();
-        f.setLocationRelativeTo(null);
+        continueSwingButton = creaBottone(immagineContinua, SCALA_BOTTONI, NETTA, continueButton);
+        menuPanel = new SchermataPulsanti(caricaSfondo(cartella, "sfondo_menu.gif"),
+                creaBottone(immagineComandi, 0.5, SFUMATA, keybindingsButton),
+                creaBottone(caricaImmagine(cartella, "bottone_new_game.png"),
+                        SCALA_BOTTONI, NETTA, newGameButton),
+                continueSwingButton,
+                creaBottone(immagineEsci, SCALA_BOTTONI, NETTA, exitButton));
+
+        pausePanel = creaSchermataPausa(immagineContinua, immagineEsci, immagineComandi);
+
+        f.mostra(menuPanel);
         return f;
+    }
+
+    /**
+     * Schermata provvisoria del menu di pausa: sfondo nero e gli stessi pulsanti del menu
+     * principale (Continua ed Esci grandi la meta', Comandi nello stesso angolo), piu' Fishdex
+     * e Menu principale. La grafica definitiva verra' dopo.
+     */
+    private JPanel creaSchermataPausa(BufferedImage continua, BufferedImage esci,
+                                      BufferedImage comandi) {
+        JLabel titolo = new JLabel("PAUSA");
+        titolo.setFont(new Font("SansSerif", Font.BOLD, 36));
+        titolo.setForeground(Color.WHITE);
+
+        JPanel schermata = new SchermataPulsanti(null,
+                creaBottone(comandi, 0.5, SFUMATA, pauseMenu.getKeybindingsButton()),
+                titolo,
+                creaBottone(continua, SCALA_PAUSA, NETTA, pauseMenu.getContinueButton()),
+                // Fishdex e Menu principale non hanno un'immagine: pulsanti di testo.
+                creaBottoneTesto(pauseMenu.getFishdexButton(), TESTO_PAUSA, FONT_PAUSA),
+                creaBottoneTesto(pauseMenu.getMainMenuButton(), TESTO_PAUSA, FONT_PAUSA),
+                creaBottone(esci, SCALA_PAUSA, NETTA, pauseMenu.getExitButton()));
+
+        // Tasti fissi: P ed Esc chiudono la pausa anche da qui.
+        PauseKeys.bind(schermata, pauseMenu::keyPressed, pauseMenu::keyReleased);
+        return schermata;
     }
 
     /**
      * Crea il JButton grafico che inoltra il click al Button del modello.
      * L'immagine viene scalata di {@code fattore}; se manca ripiega su un normale pulsante testuale.
+     *
+     * @param interpolazione {@link #NETTA} o {@link #SFUMATA}
      */
-    private JButton creaBottone(BufferedImage immagine, double fattore, Button button) {
-        JButton bottone;
+    private JButton creaBottone(BufferedImage immagine, double fattore, Object interpolazione,
+                                Button button) {
         if (immagine == null) {
-            bottone = new JButton(button.getLabel());
-            bottone.setFont(new Font("SansSerif", Font.PLAIN, 16));
-            Dimension d = new Dimension(200, 40);
-            bottone.setPreferredSize(d);
-            bottone.setMaximumSize(d);
-        } else {
-            BufferedImage base = scala(immagine, fattore);
-            bottone = new JButton(new ImageIcon(base));
-            bottone.setRolloverIcon(new ImageIcon(luminosita(base, 1.2f)));
-            bottone.setPressedIcon(new ImageIcon(luminosita(base, 0.8f)));
-            bottone.setDisabledIcon(new ImageIcon(disabilitata(base)));
-            bottone.setToolTipText(button.getLabel());
-            bottone.setBorderPainted(false);
-            bottone.setContentAreaFilled(false);
-            bottone.setFocusPainted(false);
-            bottone.setOpaque(false);
-            bottone.setRolloverEnabled(true);
-            bottone.setBorder(null);
-            Dimension d = new Dimension(base.getWidth(), base.getHeight());
-            bottone.setPreferredSize(d);
-            bottone.setMaximumSize(d);
+            return creaBottoneTesto(button, TESTO_NORMALE, FONT_NORMALE);
         }
-        bottone.setAlignmentX(JComponent.CENTER_ALIGNMENT);
+        JButton bottone = new JButton(new IconaScalabile(immagine, interpolazione));
+        bottone.setRolloverIcon(new IconaScalabile(luminosita(immagine, 1.2f), interpolazione));
+        bottone.setPressedIcon(new IconaScalabile(luminosita(immagine, 0.8f), interpolazione));
+        bottone.setDisabledIcon(new IconaScalabile(disabilitata(immagine), interpolazione));
+        bottone.setToolTipText(button.getLabel());
+        bottone.setBorderPainted(false);
+        bottone.setContentAreaFilled(false);
+        bottone.setFocusPainted(false);
+        bottone.setOpaque(false);
+        bottone.setRolloverEnabled(true);
+        bottone.setBorder(null);
+        return collega(bottone, new Dimension((int) Math.round(immagine.getWidth() * fattore),
+                (int) Math.round(immagine.getHeight() * fattore)), button);
+    }
+
+    /** Pulsante di testo grande {@code misura}, per le voci senza immagine (o se l'immagine manca). */
+    private static JButton creaBottoneTesto(Button button, Dimension misura, int font) {
+        JButton bottone = new JButton(button.getLabel());
+        bottone.setFont(new Font("SansSerif", Font.PLAIN, font));
+        // Senza margini il testo sta anche nei pulsanti piccoli del menu di pausa.
+        bottone.setMargin(new Insets(0, 0, 0, 0));
+        return collega(bottone, new Dimension(misura), button);
+    }
+
+    /** Misura a 1280 x 720; il click passa al Button del modello. */
+    private static JButton collega(JButton bottone, Dimension misura, Button button) {
+        bottone.setPreferredSize(misura);
         bottone.setEnabled(button.isEnabled());
         bottone.addActionListener(e -> button.click());
         return bottone;
     }
 
-    /** Pannello che disegna lo sfondo (GIF animata) adattato alla finestra. */
-    private static final class SfondoPanel extends JPanel {
+    /** Icona che riempie il pulsante: si adatta da sola quando la finestra cambia misura. */
+    private record IconaScalabile(BufferedImage immagine, Object interpolazione) implements Icon {
 
-        private static final long serialVersionUID = 1L;
-        private final transient Image immagine;
-
-        SfondoPanel(Image immagine) {
-            this.immagine = immagine;
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolazione);
+            g2.drawImage(immagine, 0, 0, c.getWidth(), c.getHeight(), null);
+            g2.dispose();
         }
 
         @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            if (immagine == null) {
-                return;
-            }
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            // "this" come ImageObserver: Swing ridisegna a ogni frame della GIF
-            g2.drawImage(immagine, 0, 0, getWidth(), getHeight(), this);
-            g2.dispose();
+        public int getIconWidth() {
+            return immagine.getWidth();
+        }
+
+        @Override
+        public int getIconHeight() {
+            return immagine.getHeight();
         }
     }
 
@@ -320,19 +378,6 @@ public class MainMenu {
         }
         File file = new File(cartella, nome);
         return file.isFile() ? Toolkit.getDefaultToolkit().createImage(file.getPath()) : null;
-    }
-
-    /** Ridimensiona senza sfumare i pixel (pixel art). */
-    private static BufferedImage scala(BufferedImage src, double fattore) {
-        int w = (int) Math.round(src.getWidth() * fattore);
-        int h = (int) Math.round(src.getHeight() * fattore);
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.drawImage(src, 0, 0, w, h, null);
-        g.dispose();
-        return out;
     }
 
     /**

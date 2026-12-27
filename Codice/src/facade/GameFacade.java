@@ -16,7 +16,10 @@ import fishing.FishingSession;
 import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
 import fishing.SeaEventGenerator;
+<<<<<<< HEAD
 import fishing.ZoneDifficulty;
+=======
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
 import intro.Intro;
 import partita.SpeciesCatalog;
 import partita.Zone;
@@ -193,7 +196,11 @@ public final class GameFacade {
     public FishingMinigame openMinigame(Zone zone, GameClock clock, NewSpeciesNotifier notifier,
                                         SeaEventGenerator seaEvents) {
         FishingSession session = startFishing(zone, notifier);
+<<<<<<< HEAD
         fishing = new FishingMinigame(session, clock, seaEvents, ZoneDifficulty.forZone(session.getZone()));
+=======
+        fishing = new FishingMinigame(session, clock, seaEvents);
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         return fishing;
     }
 

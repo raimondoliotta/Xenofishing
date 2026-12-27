@@ -23,6 +23,8 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
 
+import finestra.AreaGioco;
+
 /**
  * Vista Swing dell'intro: mostra l'immagine corrente adattata al pannello.
  * Le schermate avanzano col timer, Esc le salta; Invio fa avanzare i dialoghi.
@@ -74,13 +76,13 @@ public class IntroPanel extends JPanel {
         }));
     }
 
-    /** Avvia l'avanzamento automatico delle schermate. */
-    public void start() {
+    /** Le animazioni e l'avanzamento automatico partono quando il pannello va sullo schermo. */
+    @Override public void addNotify() {
+        super.addNotify();
         animation.start();
         if (intro.isInSchermate()) {
             timer.start();
         }
-        repaint();
     }
 
     /** Esegue un input sull'intro, poi aggiorna timer e disegno. */
@@ -140,10 +142,13 @@ public class IntroPanel extends JPanel {
     }
 
     private void disegnaSuggerimento(Graphics2D g2, String testo) {
-        g2.setFont(new Font("SansSerif", Font.PLAIN, 16));
+        // 16 punti a 20 pixel dal bordo nella finestra iniziale, in proporzione nelle altre.
+        double scala = getWidth() / (double) AreaGioco.LARGHEZZA;
+        int margine = (int) Math.round(20 * scala);
+        g2.setFont(new Font("SansSerif", Font.PLAIN, (int) Math.max(10, Math.round(16 * scala))));
         FontMetrics fm = g2.getFontMetrics();
         g2.setColor(new Color(255, 255, 255, 140));
-        g2.drawString(testo, getWidth() - fm.stringWidth(testo) - 20, getHeight() - 20);
+        g2.drawString(testo, getWidth() - fm.stringWidth(testo) - margine, getHeight() - margine);
     }
 
     private BufferedImage carica(String percorso) {

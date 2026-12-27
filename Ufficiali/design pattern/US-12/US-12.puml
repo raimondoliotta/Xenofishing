@@ -1,0 +1,253 @@
+@startuml US-12
+
+title XenoFishing - User Story 12: Eventi casuali (maree e tempeste)
+
+' ---------------- Strategy (nuovo) ----------------
+package "Eventi del mare (Strategy)" {
+  interface SeaEvent <<Strategy>> {
+    + message() : String
+    + waitMs(base : long) : long
+    + strikeSweepMs(base : long) : long
+    + targetWidth(base : int) : int
+  }
+
+  class CalmSea <<ConcreteStrategy>> {
+    + message() : String
+    + waitMs(base : long) : long
+    + strikeSweepMs(base : long) : long
+    + targetWidth(base : int) : int
+  }
+
+  class SuddenTide <<ConcreteStrategy>> {
+    + message() : String
+    + waitMs(base : long) : long
+    + strikeSweepMs(base : long) : long
+    + targetWidth(base : int) : int
+  }
+
+  class Storm <<ConcreteStrategy>> {
+    + message() : String
+    + waitMs(base : long) : long
+    + strikeSweepMs(base : long) : long
+    + targetWidth(base : int) : int
+  }
+
+  class SeaEventGenerator {
+    + {static} EVENT_CASTS : int = 3
+    + {static} TIDE_PERCENT : int = 15
+    + {static} STORM_PERCENT : int = 15
+    - percent : IntSupplier
+    - current : SeaEvent
+    - castsLeft : int
+    + SeaEventGenerator(percent : IntSupplier)
+    + {static} alwaysCalm() : SeaEventGenerator
+    + next() : SeaEvent
+  }
+}
+
+' ---------------- Minigioco (US-08, esteso) ----------------
+package "Minigioco di pesca (State, US-08)" {
+  class FishingMinigame <<Context>> {
+    - currentState : FishingState
+    - quality : CastQuality
+    - seaEvents : SeaEventGenerator
+    - seaEvent : SeaEvent
+    + FishingMinigame(session : FishingSession, clock : GameClock)
+    + FishingMinigame(session : FishingSession, clock : GameClock, seaEvents : SeaEventGenerator)
+    + cast(species : String, waitMs : long) : void
+    + seaEvent() : SeaEvent
+    + targetWidth() : int
+    ~ beginAttempt(species : String, waitMs : long) : void
+    ~ beginStrike(now : long) : void
+    ~ moveTarget(lastHit : int) : void
+  }
+
+  interface FishingState <<State>>
+
+  class StrikeState <<ConcreteState>> {
+    ~ StrikeState(started : long, sweepMs : long)
+    + pull(game : FishingMinigame) : void
+    + frame(game : FishingMinigame) : void
+  }
+
+  enum CastQuality {
+    SCARSO
+    BUONO
+    OTTIMO
+    + targetWidth() : int
+  }
+}
+
+' ---------------- Interfaccia grafica ----------------
+package "Interfaccia di pesca (Swing)" {
+  class FishingPanel <<View>> {
+    - minigame : FishingMinigame
+    - scene : FishingScene
+    - waitMs : IntSupplier
+    + FishingPanel(facade : GameFacade, pauseMenu : PauseMenu)
+    + FishingPanel(facade : GameFacade, clock : GameClock, waitMs : IntSupplier, pauseMenu : PauseMenu)
+    + FishingPanel(facade : GameFacade, clock : GameClock, waitMs : IntSupplier, pauseMenu : PauseMenu, seaEvents : SeaEventGenerator)
+    + onLeftPress() : void
+    + onFrame() : void
+  }
+
+  class FishingScene {
+    - drawSeaEvent(g : Graphics2D, event : SeaEvent) : void
+  }
+}
+
+' ---------------- Facade + Singleton ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + {static} getInstance() : GameFacade
+    + openMinigame(clock : GameClock, n : NewSpeciesNotifier) : FishingMinigame
+    + openMinigame(clock : GameClock, n : NewSpeciesNotifier, seaEvents : SeaEventGenerator) : FishingMinigame
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #12" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class SeaEventTest <<TestCase>> {
+    + testCalmSeaChangesNothing()
+    + testTideHalvesWaitAndNarrowsTarget()
+    + testStormLengthensWaitAndSpeedsUpBar()
+  }
+
+  class SeaEventGeneratorTest <<TestCase>> {
+    - percent : FakePercent
+    - generator : SeaEventGenerator
+    # setUp() : void
+    + testPercentLimitsChooseEvent()
+    + testEventLastsThreeCasts()
+    + testCalmCastAfterEveryEvent()
+  }
+
+  class SeaEventMinigameTest <<TestCase>> {
+    - clock : FakeGameClock
+    - percent : FakePercent
+    - minigame : FishingMinigame
+    # setUp() : void
+    + testTideMakesFishBiteSooner()
+    + testTideHitAreaIsNarrower()
+    + testStormUsesFasterBar()
+    + testEventDoesNotChangeDuringAttempt()
+    + testPauseDoesNotConsumeEvent()
+    + testWithoutGeneratorSeaIsAlwaysCalm()
+  }
+
+  class SeaEventPanelTest <<TestCase>> {
+    - clock : FakeGameClock
+    - percent : FakePercent
+    - panel : FishingPanel
+    # setUp() : void
+    # tearDown() : void
+    + testDrawnTargetMatchesHitArea()
+    + testMessageAppearsOnlyDuringEvent()
+    + testPanelWithoutGeneratorSeaIsCalm()
+  }
+
+  class FakePercent <<Fake>> {
+    - values : Deque<Integer>
+    + FakePercent(numbers : int...)
+    + getAsInt() : int
+  }
+
+  class FakeGameClock <<Fake>>
+  class MemoryStorage <<Fake>>
+
+  class SeaEventTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+interface IntSupplier <<java.util.function>> {
+  + getAsInt() : int
+}
+
+' ===================== RELAZIONI ===========================
+' Strategy
+SeaEvent <|.. CalmSea
+SeaEvent <|.. SuddenTide
+SeaEvent <|.. Storm
+SeaEventGenerator --> SeaEvent : current
+SeaEventGenerator ..> CalmSea : <<creates>>
+SeaEventGenerator ..> SuddenTide : <<creates>>
+SeaEventGenerator ..> Storm : <<creates>>
+SeaEventGenerator --> IntSupplier : numero 0-99
+
+' Minigioco
+FishingMinigame o-- SeaEventGenerator : next()\na ogni lancio
+FishingMinigame --> SeaEvent : waitMs()\nstrikeSweepMs()\ntargetWidth()
+FishingMinigame *-- FishingState : currentState
+FishingMinigame --> CastQuality : targetWidth()
+FishingState <|.. StrikeState
+StrikeState ..> FishingMinigame : targetWidth()
+
+' Interfaccia grafica e facade
+FishingPanel --> FishingMinigame : cast() / seaEvent()
+FishingPanel *-- FishingScene
+FishingPanel --> GameFacade : openMinigame()
+FishingPanel ..> SeaEventGenerator : riceve dal costruttore\ne passa alla facade
+FishingScene ..> FishingMinigame : targetWidth()
+FishingScene ..> SeaEvent : message()
+GameFacade ..> FishingMinigame : <<creates>>
+
+' Test
+TestCase <|-- SeaEventTest
+TestCase <|-- SeaEventGeneratorTest
+TestCase <|-- SeaEventMinigameTest
+TestCase <|-- SeaEventPanelTest
+IntSupplier <|.. FakePercent
+SeaEventTest ..> SeaEvent
+SeaEventGeneratorTest ..> SeaEventGenerator
+SeaEventGeneratorTest ..> FakePercent
+SeaEventMinigameTest ..> FishingMinigame
+SeaEventMinigameTest ..> FakePercent
+SeaEventMinigameTest ..> FakeGameClock
+SeaEventTestSuite o-- SeaEventTest
+SeaEventTestSuite o-- SeaEventGeneratorTest
+SeaEventPanelTest ..> FishingPanel
+SeaEventPanelTest ..> FakePercent
+SeaEventPanelTest ..> FakeGameClock
+SeaEventPanelTest ..> MemoryStorage
+SeaEventTestSuite o-- SeaEventMinigameTest
+SeaEventTestSuite o-- SeaEventPanelTest
+
+note top of SeaEventTestSuite
+  Criteri di accettazione story #12:
+  - a ogni lancio con mare calmo puo' arrivare
+    una marea (15%) o una tempesta (15%)
+  - marea: il pesce abbocca prima,
+    ma il bersaglio verde e' piu' stretto
+  - tempesta: il pesce abbocca dopo
+    e la barra corre piu' veloce
+  - un evento dura 3 lanci, poi almeno un lancio e' calmo
+  - l'evento non cambia a meta' di un tentativo
+  - un messaggio a schermo dice quale evento e' in corso
+  - la pausa non consuma l'evento
+end note
+
+legend bottom
+  <b>Note</b>
+  - Strategy: FishingMinigame chiede i valori all'evento in corso senza sapere quale sia.
+    Per aggiungere un evento basta una nuova classe e la sua percentuale nel generatore.
+  - Valori di partenza, da regolare provando il gioco:
+    CalmSea: tutto invariato (la barra attraversa in 640 ms)
+    SuddenTide: attesa dimezzata, bersaglio piu' stretto di 18 px
+    Storm: attesa +50%, la barra attraversa in 480 ms
+  - FishingScene disegna il bersaglio con FishingMinigame.targetWidth(),
+    cosi' il verde a schermo e' quello usato da StrikeState.
+  - Il caso arriva da un IntSupplier, come gia' waitMs in FishingPanel: nei test si usa FakePercent.
+  - FishingPanel riceve il generatore dal costruttore, come gia' waitMs e clock.
+    Solo il costruttore usato dal gioco, FishingPanel(facade, pauseMenu), gli passa numeri casuali.
+  - I costruttori e openMinigame() senza generatore restano e usano alwaysCalm():
+    la prova di pesca dell'intro e i test gia' scritti non cambiano.
+  - L'evento non viene salvato: vale solo per la sessione di pesca in corso.
+endlegend
+
+@enduml

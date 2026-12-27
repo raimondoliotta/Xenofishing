@@ -55,4 +55,8 @@ public class KeybindingsButtonTest extends TestCase {
         assertTrue(comandi.containsKey("Esc"));
         assertTrue(comandi.containsKey("Invio"));
     }
+
+    public void testKeybindingsContainsFullScreenKey() {
+        assertTrue(Keybindings.getAll().get("F11").contains("schermo intero"));
+    }
 }

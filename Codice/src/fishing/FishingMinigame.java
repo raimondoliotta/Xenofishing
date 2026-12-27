@@ -22,8 +22,11 @@ public final class FishingMinigame {
     private int targetStart = -1;
     private final GameClock clock;
     private final FishingSession session;
+<<<<<<< HEAD
     private final FishingDifficulty difficulty;
     private final SpeciesSelector selector;
+=======
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
     private final SeaEventGenerator seaEvents;
     private SeaEvent seaEvent = new CalmSea();
     private FishingState currentState = new ReadyState();
@@ -36,6 +39,16 @@ public final class FishingMinigame {
     /** Pesca senza eventi casuali: il mare è sempre calmo. */
     public FishingMinigame(FishingSession session, GameClock clock) {
         this(session, clock, SeaEventGenerator.alwaysCalm());
+<<<<<<< HEAD
+=======
+    }
+
+    /** Pesca con gli eventi casuali (US-12). */
+    public FishingMinigame(FishingSession session, GameClock clock, SeaEventGenerator seaEvents) {
+        this.session = Objects.requireNonNull(session);
+        this.clock = Objects.requireNonNull(clock);
+        this.seaEvents = Objects.requireNonNull(seaEvents);
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
     }
 
     /** Pesca con gli eventi casuali (US-12). */
@@ -109,7 +122,11 @@ public final class FishingMinigame {
 
     void beginStrike(long now) {
         moveTarget(-1);
+<<<<<<< HEAD
         setState(new StrikeState(now, strikeSweepMs()));
+=======
+        setState(new StrikeState(now, seaEvent.strikeSweepMs(STRIKE_SWEEP_MS)));
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
     }
 
     // Dopo un centro, il nuovo verde non deve coprire lo stesso pixel.
@@ -130,6 +147,7 @@ public final class FishingMinigame {
     }
 
     public int targetStart() { return quality == null ? -1 : targetStart; }
+<<<<<<< HEAD
     /** L'evento modifica i valori della zona, senza accumulare effetti tra tentativi. */
     public long strikeSweepMs() {
         return seaEvent.strikeSweepMs(difficulty.strikeSweepMs());
@@ -138,6 +156,10 @@ public final class FishingMinigame {
     public int targetWidth() {
         return quality == null ? 0 : seaEvent.targetWidth(difficulty.targetWidth(quality));
     }
+=======
+    /** Ampiezza del bersaglio: dipende dal lancio e dall'evento in corso. */
+    public int targetWidth() { return quality == null ? 0 : seaEvent.targetWidth(quality.targetWidth()); }
+>>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
     public SeaEvent seaEvent() { return seaEvent; }
     public int hits() { return hits; }
     public int attempts() { return attempts.size(); }
