@@ -70,7 +70,7 @@ public class FishingPanelTest extends TestCase {
         for (int i = 0; i < 40; i++) {
             drawAfter(40);
             int offset = game.markerPosition() - game.targetStart();
-            if (hit == (offset >= 0 && offset < game.quality().targetWidth())) {
+            if (hit == (offset >= 0 && offset < game.targetWidth())) {
                 // Il punto del clic sullo schermo non deve decidere la cattura.
                 click(90 + game.targetStart() + 8, 227);
                 draw();
@@ -104,7 +104,7 @@ public class FishingPanelTest extends TestCase {
             assertTrue(oldStart != game.targetStart());
             for (int x = 0; x < 300; x++) {
                 if (Math.abs(x - game.markerPosition()) <= 2) continue; // La linea copre la barra.
-                boolean green = x >= game.targetStart() && x < game.targetStart() + game.quality().targetWidth();
+                boolean green = x >= game.targetStart() && x < game.targetStart() + game.targetWidth();
                 assertEquals(green ? 0x6EFBAE : 0xFF7F72, trackColor(90 + x));
             }
             assertEquals(0x6EFBAE, screen.getRGB(196, 198) & 0xFFFFFF);

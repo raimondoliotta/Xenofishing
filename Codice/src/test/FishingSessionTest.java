@@ -11,7 +11,7 @@ public class FishingSessionTest extends TestCase {
 
     @Override
     protected void setUp() {
-        session = new FishingSession(Zone.OCEANO_FLUORESCENTE);
+        session = FishingFixtures.session(Zone.OCEANO_FLUORESCENTE);
         listener = new FakeCatchListener();
         session.subscribe(listener);
     }

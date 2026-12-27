@@ -21,7 +21,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import facade.GameFacade;
 import fishdex.FishdexView;
-import partita.FishdexComponent;
 import partita.Zone;
 
 /** Gli input e il disegno sono serializzati sul thread di Swing. */
@@ -32,12 +31,15 @@ public final class FishingPanel extends JPanel {
     static final Rectangle PAUSE_BUTTON = new Rectangle(391, 9, 79, 21);
 
     private final GameFacade facade;
-    private final FishingMinigame minigame;
+    private FishingMinigame minigame;
+    private final GameClock clock;
+    private final SeaEventGenerator events;
+    private List<Zone> practiceZones = List.of();
     private final FishingScene scene;
     private final IntSupplier waitMs;
     private final Timer timer = new Timer(16, e -> onFrame());
     private final BufferedImage canvas = new BufferedImage(WIDTH_PX, HEIGHT_PX, BufferedImage.TYPE_INT_RGB);
-    private final Zone zone;
+    private Zone zone;
     private boolean pressed;
     private boolean mapOpen;
     private FishdexView fishdex;
@@ -48,14 +50,21 @@ public final class FishingPanel extends JPanel {
     private long catchTime;
 
     public FishingPanel(GameFacade facade) {
-        this(facade, GameClock.system(), () -> ThreadLocalRandom.current().nextInt(1400, 4001));
+        this(facade, GameClock.system(), () -> ThreadLocalRandom.current().nextInt(1400, 4001),
+                new SeaEventGenerator(() -> ThreadLocalRandom.current().nextInt(100)));
     }
 
     public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs) {
+        this(facade, clock, waitMs, SeaEventGenerator.alwaysCalm());
+    }
+
+    public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs, SeaEventGenerator events) {
         this.facade = facade;
+        this.clock = clock;
+        this.events = events;
         this.waitMs = waitMs;
         scene = new FishingScene();
-        minigame = facade.openMinigame(clock, notifier);
+        minigame = facade.openMinigame(clock, notifier, events);
         zone = facade.getCurrentGame().getZone();
         setPreferredSize(new Dimension(1280, 720));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -74,10 +83,19 @@ public final class FishingPanel extends JPanel {
                     toggleMap();
                 } else if (PAUSE_BUTTON.contains(x, y)) {
                     togglePause();
-                } else if (minigame.result().isEmpty() || minigame.isShowingCatch()
-                        || FishingScene.RECAST_BUTTON.contains(x, y)) {
-                    // Un tiro tardivo sul galleggiante non deve iniziare il lancio successivo.
-                    onLeftPress();
+                } else {
+                    if (showPracticeZones()) {
+                        for (int i = 0; i < practiceZones.size(); i++) {
+                            if (FishingScene.practiceButton(i).contains(x, y)) {
+                                selectPracticeZone(practiceZones.get(i));
+                                return;
+                            }
+                        }
+                    }
+                    if (minigame.result().isEmpty() || minigame.isShowingCatch()
+                            || FishingScene.RECAST_BUTTON.contains(x, y)) {
+                        onLeftPress();
+                    }
                 }
             }
 
@@ -169,7 +187,7 @@ public final class FishingPanel extends JPanel {
         } else if (minigame.canCast()) {
             notifier.clear();
             saveFailed = false;
-            minigame.cast(nextSpecies(), waitMs.getAsInt());
+            minigame.cast(waitMs.getAsInt());
         } else if (minigame.isCasting()) {
             castTime = minigame.nowMs();
             minigame.pull();
@@ -185,10 +203,32 @@ public final class FishingPanel extends JPanel {
         repaint();
     }
 
-    // Si pescano solo le specie del catalogo: ogni riga del Fishdex si può completare.
-    private String nextSpecies() {
-        List<FishdexComponent> species = facade.getCurrentGame().getFishdex().getSection(zone).getChildren();
-        return species.get(ThreadLocalRandom.current().nextInt(species.size())).getName();
+    /** Solo per SoloPesca, nella partita temporanea con Fishdex disponibile. */
+    public void enablePracticeZones() {
+        if (!facade.hasFishdex()) throw new IllegalStateException("Fishdex non disponibile");
+        practiceZones = facade.openFishdex().getZones();
+        for (int i = 0; i < practiceZones.size(); i++) {
+            Zone destination = practiceZones.get(i);
+            String key = "zone" + (i + 1);
+            getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released " + (i + 1)), key);
+            getActionMap().put(key, new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent event) { selectPracticeZone(destination); }
+            });
+        }
+        repaint();
+    }
+
+    private boolean showPracticeZones() {
+        return !practiceZones.isEmpty() && !mapOpen && !isFishdexOpen() && minigame.canCast();
+    }
+
+    private void selectPracticeZone(Zone destination) {
+        if (!showPracticeZones() || zone == destination) return;
+        minigame = facade.openMinigame(destination, clock, notifier, events);
+        zone = destination;
+        notifier.clear();
+        saveFailed = false;
+        repaint();
     }
 
     public FishingMinigame getMinigame() { return minigame; }
@@ -207,25 +247,21 @@ public final class FishingPanel extends JPanel {
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (mapOpen || isFishdexOpen()) {
+        if (mapOpen) {
             Graphics2D map = (Graphics2D) graphics.create();
             map.scale(getWidth() / (double) WIDTH_PX, getHeight() / (double) HEIGHT_PX);
-            if (mapOpen) scene.drawMap(map, zone);
-            else scene.drawFishdex(map, fishdex);
+            scene.drawMap(map, zone);
             map.dispose();
             return;
         }
         Graphics2D g = canvas.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-        long now = minigame.nowMs();
-        scene.drawSea(g, now);
-        // Il timer richiede solo il ridisegno. Una richiesta accodata non apre il segnale.
-        minigame.frame();
-        FishingResult result = minigame.result().orElse(null);
-        scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
-                result, minigame.isStriking());
-        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), saveFailed, facade.hasFishdex());
+        if (isFishdexOpen()) {
+            scene.drawFishdex(g, fishdex);
+        } else {
+            drawFishing(g);
+        }
         g.dispose();
 
         Graphics2D output = (Graphics2D) graphics.create();
@@ -233,5 +269,19 @@ public final class FishingPanel extends JPanel {
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         output.drawImage(canvas, 0, 0, getWidth(), getHeight(), null);
         output.dispose();
+    }
+
+    private void drawFishing(Graphics2D g) {
+        long now = minigame.nowMs();
+        scene.drawSea(g, now);
+        // Il timer richiede solo il ridisegno. Una richiesta accodata non apre il segnale.
+        minigame.frame();
+        FishingResult result = minigame.result().orElse(null);
+        scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
+                result, minigame.isStriking(), minigame.species());
+        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), saveFailed, facade.hasFishdex());
+        if (showPracticeZones()) {
+            scene.drawPracticeZones(g, practiceZones, zone, facade.getCurrentGame().getFishdex());
+        }
     }
 }

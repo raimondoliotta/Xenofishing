@@ -16,6 +16,8 @@ public final class FishingSession {
         if (zone == Zone.PALAFITTA) throw new IllegalArgumentException("Si pesca solo in mare");
     }
 
+    public Zone getZone() { return zone; }
+
     public void subscribe(CatchListener listener) {
         listeners.add(Objects.requireNonNull(listener));
     }

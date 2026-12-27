@@ -13,7 +13,7 @@ public class FishingMinigameTest extends TestCase {
 
     @Override protected void setUp() {
         clock = new FakeGameClock();
-        game = new FishingMinigame(new FishingSession(Zone.FOSSA_DELLE_NEBBIE), clock);
+        game = new FishingMinigame(FishingFixtures.session(Zone.FOSSA_DELLE_NEBBIE), clock);
     }
 
     private void drawAfter(long ms) {
@@ -22,7 +22,7 @@ public class FishingMinigameTest extends TestCase {
     }
 
     private void stopCast(long ms) {
-        game.cast("Pesce lanterna", 1500);
+        game.cast(1500);
         drawAfter(ms);
         game.pull();
     }
@@ -47,7 +47,7 @@ public class FishingMinigameTest extends TestCase {
     }
 
     public void testCastUsesLastDisplayedPixelAtTheNewSpeed() {
-        game.cast("A", 1500);
+        game.cast(1500);
         drawAfter(480);
         assertEquals(150, game.markerPosition());
         drawAfter(480);
@@ -58,7 +58,7 @@ public class FishingMinigameTest extends TestCase {
     }
 
     public void testWaitBeginsAfterCastAndCanVary() {
-        game.cast("A", 2300);
+        game.cast(2300);
         drawAfter(8000);
         assertTrue(game.isCasting());
         game.pull();
@@ -76,11 +76,11 @@ public class FishingMinigameTest extends TestCase {
             long previousPhase = 0;
             for (int edge = 0; edge < 5; edge++) {
                 int start = game.targetStart();
-                int end = start + game.quality().targetWidth();
+                int end = start + game.targetWidth();
                 assertTrue(start > 0 && end < 300);
                 int[] pixels = {start - 1, start, end - 1, end, start};
-                long phase = (pixels[edge] * FishingMinigame.STRIKE_SWEEP_MS + 299) / 300;
-                drawAfter(2 * FishingMinigame.STRIKE_SWEEP_MS - previousPhase + phase);
+                long phase = (pixels[edge] * game.strikeSweepMs() + 299) / 300;
+                drawAfter(2 * game.strikeSweepMs() - previousPhase + phase);
                 previousPhase = phase;
                 assertEquals(pixels[edge], game.markerPosition());
                 game.pull();
@@ -97,10 +97,10 @@ public class FishingMinigameTest extends TestCase {
     }
 
     private void play(boolean hit) {
-        for (int ms = 0; ms < 2 * FishingMinigame.STRIKE_SWEEP_MS; ms += 10) {
+        for (int ms = 0; ms < 2 * game.strikeSweepMs(); ms += 10) {
             drawAfter(10);
             int offset = game.markerPosition() - game.targetStart();
-            if (hit == (offset >= 0 && offset < game.quality().targetWidth())) {
+            if (hit == (offset >= 0 && offset < game.targetWidth())) {
                 game.pull();
                 return;
             }
@@ -133,7 +133,7 @@ public class FishingMinigameTest extends TestCase {
         bite();
         play(true);
         int start = game.targetStart();
-        assertTrue(game.markerPosition() < start || game.markerPosition() >= start + game.quality().targetWidth());
+        assertTrue(game.markerPosition() < start || game.markerPosition() >= start + game.targetWidth());
         game.pull();
         assertEquals(1, game.attempts());
         assertEquals(start, game.targetStart());
@@ -153,10 +153,10 @@ public class FishingMinigameTest extends TestCase {
         assertEquals(150, game.markerPosition());
         drawAfter(320);
         assertEquals(0, game.markerPosition());
-        long phase = (game.targetStart() + 30) * FishingMinigame.STRIKE_SWEEP_MS / 300;
+        long phase = (game.targetStart() + 30) * game.strikeSweepMs() / 300;
         drawAfter(phase);
         int position = game.markerPosition();
-        clock.advance(FishingMinigame.STRIKE_SWEEP_MS - phase); // Nessun nuovo frame.
+        clock.advance(game.strikeSweepMs() - phase); // Nessun nuovo frame.
         game.pull();
         assertEquals(1, game.hits());
         assertEquals(position, game.markerPosition());
@@ -235,7 +235,7 @@ public class FishingMinigameTest extends TestCase {
         play(true);
         int previous = game.targetStart();
         assertFalse(game.canCast());
-        game.cast("B", 300);
+        game.cast(300);
         assertTrue(game.isShowingCatch());
         game.pause();
         game.dismissCatch();
@@ -250,15 +250,16 @@ public class FishingMinigameTest extends TestCase {
         assertEquals(-1, game.targetStart());
         assertEquals(0, game.attempts());
         assertEquals(0, game.hits());
-        game.cast("B", 300);
+        game.cast(300);
         assertEquals(0, game.hits());
         assertEquals(0, game.attempts());
         assertTrue(game.result().isEmpty());
         assertNull(game.quality());
         assertTrue(game.isCasting());
         assertEquals(0, game.markerPosition());
-        game.cast("C", 10000);
-        assertEquals("B", game.species());
+        String selected = game.species();
+        game.cast(10000);
+        assertEquals(selected, game.species());
         game.pull();
         drawAfter(300);
         assertTrue(Math.abs(previous - game.targetStart()) >= 60);

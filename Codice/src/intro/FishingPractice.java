@@ -1,6 +1,5 @@
 package intro;
 
-import fishing.CastQuality;
 import fishing.FishingMinigame;
 import fishing.FishingSession;
 import fishing.GameClock;
@@ -75,9 +74,8 @@ final class FishingPractice {
         } else {
             long tenths = (game.remainingMs() + 99) / 100;
             label(g, "HITS " + game.hits() + "/" + FishingMinigame.REQUIRED_HITS + "    " + tenths / 10 + "." + tenths % 10 + " s", 71, GREEN);
-            CastQuality quality = game.quality();
             g.setColor(GREEN);
-            g.fillRect(248 + game.targetStart() * 2 / 3, 86, quality.targetWidth() * 2 / 3, 13);
+            g.fillRect(248 + game.targetStart() * 2 / 3, 86, game.targetWidth() * 2 / 3, 13);
             label(g, "Try " + (game.attempts() + 1) + "/" + FishingMinigame.MAX_ATTEMPTS + "   Click on green!", 118, Color.WHITE);
         }
         int x = 248 + game.markerPosition() * 2 / 3;

@@ -4,8 +4,8 @@ final class StrikeState extends MovingBar {
     private long deadlineMs;
     private boolean awaitingFrame;
 
-    StrikeState(long started) {
-        super(started, FishingMinigame.STRIKE_SWEEP_MS);
+    StrikeState(long started, long sweepMs) {
+        super(started, sweepMs);
         deadlineMs = started + FishingMinigame.WINDOW_MS;
     }
 
@@ -18,7 +18,7 @@ final class StrikeState extends MovingBar {
         if (awaitingFrame) return;
         long now = game.nowMs();
         int offset = position() - game.targetStart();
-        boolean hit = now < deadlineMs && offset >= 0 && offset < game.quality().targetWidth();
+        boolean hit = now < deadlineMs && offset >= 0 && offset < game.targetWidth();
         resolve(game, now, hit);
     }
 

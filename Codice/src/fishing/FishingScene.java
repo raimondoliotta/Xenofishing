@@ -8,16 +8,14 @@ import java.awt.Point;
 import java.awt.Polygon;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
-import javax.imageio.ImageIO;
 import fishdex.FishdexView;
+import partita.Fishdex;
 import partita.SpeciesEntry;
 import partita.Zone;
-import risorse.Asset;
 
 /** Scena in pixel art sulla griglia nativa 480 x 270 dell'intro. */
 final class FishingScene {
@@ -38,15 +36,18 @@ final class FishingScene {
     static final Rectangle FISHDEX_BUTTON = new Rectangle(383, 35, 87, 21);
     static final Rectangle CLOSE_FISHDEX = new Rectangle(165, 230, 150, 22);
     private static final int FISHDEX_ROWS = 8;
+    private static final Color CARD_EDGE = new Color(65, 103, 133);
+    private static final Color CARD_BG = new Color(31, 49, 80);
+    private static final Color LOCKED = new Color(48, 48, 79);
+    private static final Color MUTED = new Color(145, 159, 189);
     private final BufferedImage background;
     private final BufferedImage chart;
     private final BufferedImage boat = new BufferedImage(132, 112, BufferedImage.TYPE_INT_ARGB);
 
     FishingScene() {
-        File assets = Asset.trovaCartella("asset");
         try {
-            background = ImageIO.read(new File(assets, "pesca/fondale.png"));
-            chart = ImageIO.read(new File(assets, "mappa.png"));
+            background = FishingAssets.loadImage("pesca/fondale.png");
+            chart = FishingAssets.loadImage("mappa.png");
         } catch (IOException error) {
             throw new UncheckedIOException("Impossibile caricare la mappa di pesca", error);
         }
@@ -81,6 +82,32 @@ final class FishingScene {
         return new Rectangle(28 + index * 107, 42, 103, 21);
     }
 
+    private static String shortName(Zone zone) {
+        return switch (zone) {
+            case FOSSA_DELLE_NEBBIE -> "FOSSA";
+            case BARRIERA_DI_COBALTO -> "BARRIERA";
+            case OCEANO_FLUORESCENTE -> "OCEANO";
+            case GRANDE_GOLA_BLU -> "GOLA BLU";
+            case PALAFITTA -> throw new IllegalArgumentException("Zona di pesca non valida");
+        };
+    }
+
+    static Rectangle practiceButton(int index) {
+        return new Rectangle(12 + index * 115, 177, 111, 21);
+    }
+
+    void drawPracticeZones(Graphics2D g, List<Zone> zones, Zone current, Fishdex dex) {
+        for (int i = 0; i < zones.size(); i++) {
+            Zone z = zones.get(i);
+            Rectangle r = practiceButton(i);
+            plaque(g, r.x, r.y, r.width, r.height);
+            int count = dex.getSection(z).getCaughtCount();
+            int total = dex.getSection(z).getTotalCount();
+            String label = (i + 1) + " " + shortName(z) + " " + count + "/" + total;
+            text(g, label, r.x + r.width / 2, r.y + 14, SMALL, current == z ? GREEN : CREAM);
+        }
+    }
+
     void drawFishdex(Graphics2D g, FishdexView view) {
         g.drawImage(background, 0, 0, 480, 270, null);
         plaque(g, 16, 10, 448, 250);
@@ -89,19 +116,60 @@ final class FishingScene {
         for (int i = 0; i < zones.size(); i++) {
             Rectangle tab = fishdexTab(i);
             plaque(g, tab.x, tab.y, tab.width, tab.height);
-            String label = switch (zones.get(i)) {
-                case FOSSA_DELLE_NEBBIE -> "FOSSA";
-                case BARRIERA_DI_COBALTO -> "BARRIERA";
-                case OCEANO_FLUORESCENTE -> "OCEANO";
-                case GRANDE_GOLA_BLU -> "GOLA BLU";
-                case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
-            };
+            String label = shortName(zones.get(i));
             boolean selected = zones.get(i) == view.getSelectedZone();
             text(g, label, tab.x + tab.width / 2, tab.y + 14, SMALL, selected ? GREEN : CREAM);
         }
         text(g, view.getSelectedZone().getDisplayName().toUpperCase(Locale.ROOT), 240, 83, SMALL, GOLD);
-        // Una colonna centrata, due se le specie della zona non ci stanno.
         List<String> rows = view.getRows();
+        if (rows.size() <= 4) {
+            for (int i = 0; i < rows.size(); i++) {
+                drawEntry(g, fishdexTab(i).x, rows.get(i));
+            }
+        } else {
+            drawList(g, rows);
+        }
+        text(g, view.getProgressLabel(), 240, 224, SMALL, CREAM);
+        plaque(g, CLOSE_FISHDEX.x, CLOSE_FISHDEX.y, CLOSE_FISHDEX.width, CLOSE_FISHDEX.height);
+        text(g, "F   CHIUDI", 240, CLOSE_FISHDEX.y + 15, SMALL, CREAM);
+    }
+
+    private static void drawEntry(Graphics2D g, int x, String name) {
+        boolean unknown = SpeciesEntry.UNKNOWN.equals(name);
+        int center = x + 51;
+        g.setColor(INK);
+        g.fillRect(x, 91, 103, 116);
+        g.setColor(unknown ? LOCKED : CARD_EDGE);
+        g.fillRect(x + 1, 92, 101, 112);
+        g.setColor(unknown ? NIGHT : CARD_BG);
+        g.fillRect(x + 2, 93, 99, 110);
+        g.setColor(unknown ? LOCKED : CARD_EDGE);
+        g.fillRect(x + 9, 164, 85, 1);
+        if (unknown) {
+            // Le specie mancanti condividono la stessa icona, senza anticipare la sagoma.
+            g.setColor(MUTED);
+            g.fillRect(center - 6, 116, 13, 3);
+            g.fillRect(center - 8, 119, 4, 10);
+            g.fillRect(center + 5, 119, 4, 10);
+            g.fillRect(center - 11, 126, 23, 16);
+            g.setColor(NIGHT);
+            g.fillRect(center - 2, 130, 5, 5);
+            g.fillRect(center - 1, 134, 3, 5);
+            text(g, name, center, 187, SMALL, MUTED);
+            return;
+        }
+        FishSprites.drawInDex(g, name, center, 129);
+        if (g.getFontMetrics(SMALL).stringWidth(name) <= 94) {
+            text(g, name, center, 187, SMALL, GREEN);
+        } else {
+            int split = name.lastIndexOf(' ');
+            text(g, name.substring(0, split), center, 180, SMALL, GREEN);
+            text(g, name.substring(split + 1), center, 194, SMALL, GREEN);
+        }
+    }
+
+    // Mantiene il formato a elenco per cataloghi con piu' di quattro voci.
+    private static void drawList(Graphics2D g, List<String> rows) {
         int columns = rows.size() > FISHDEX_ROWS ? 2 : 1;
         int perColumn = Math.max(FISHDEX_ROWS, (rows.size() + 1) / 2);
         int step = 16 * FISHDEX_ROWS / perColumn;
@@ -110,9 +178,6 @@ final class FishingScene {
             boolean missing = rows.get(i).equals(SpeciesEntry.UNKNOWN);
             text(g, rows.get(i), center, 102 + i % perColumn * step, SMALL, missing ? CORAL : GREEN);
         }
-        text(g, view.getProgressLabel(), 240, 224, SMALL, CREAM);
-        plaque(g, CLOSE_FISHDEX.x, CLOSE_FISHDEX.y, CLOSE_FISHDEX.width, CLOSE_FISHDEX.height);
-        text(g, "F   CHIUDI", 240, CLOSE_FISHDEX.y + 15, SMALL, CREAM);
     }
 
     void drawSea(Graphics2D g, long now) {
@@ -144,7 +209,7 @@ final class FishingScene {
     }
 
     void drawBoat(Graphics2D g, long now, long sinceCast, long sincePull, boolean cast,
-                  FishingResult result, boolean strike) {
+                  FishingResult result, boolean strike, String species) {
         int bob = (int) Math.round(2 * Math.sin(now * .0027));
         int boatX = 155 + (int) (3 * Math.sin(now * .0016));
         int boatY = 128 + bob;
@@ -182,7 +247,7 @@ final class FishingScene {
             }
         }
         if (caught) {
-            drawFish(g, x + 11, y);
+            FishSprites.drawOnLine(g, species, x, y);
         } else {
             g.setColor(INK);
             g.fillOval(x - 5, y - 5, 11, 11);
@@ -299,25 +364,6 @@ final class FishingScene {
         g.fillRect(-8, -6, 3, 3);
     }
 
-    private static void drawFish(Graphics2D g, int x, int y) {
-        g.setColor(INK);
-        g.fillPolygon(new int[]{x + 7, x + 19, x + 19}, new int[]{y, y - 8, y + 8}, 3);
-        g.fillOval(x - 13, y - 8, 26, 17);
-        g.setColor(GOLD);
-        g.fillPolygon(new int[]{x + 9, x + 18, x + 18}, new int[]{y, y - 6, y + 6}, 3);
-        g.setColor(GREEN);
-        g.fillOval(x - 12, y - 7, 24, 15);
-        g.setColor(CREAM);
-        g.fillRect(x - 8, y + 3, 15, 3);
-        g.setColor(INK);
-        g.fillRect(x - 8, y - 3, 3, 3);
-        g.drawArc(x - 9, y - 5, 7, 10, -70, 130);
-        g.setColor(new Color(31, 155, 151));
-        g.fillPolygon(new int[]{x, x + 6, x + 7}, new int[]{y, y - 3, y + 2}, 3);
-        g.setColor(CREAM);
-        g.fillRect(x - 8, y - 3, 1, 1);
-    }
-
     void drawHud(Graphics2D g, Zone zone, FishingMinigame game, FishingResult result,
                  String newSpecies, boolean saveFailed, boolean fishdexOwned) {
         String name = zone.getDisplayName().toUpperCase(Locale.ROOT);
@@ -333,6 +379,8 @@ final class FishingScene {
             plaque(g, FISHDEX_BUTTON.x, FISHDEX_BUTTON.y, FISHDEX_BUTTON.width, FISHDEX_BUTTON.height);
             text(g, "F  FISHDEX", FISHDEX_BUTTON.x + FISHDEX_BUTTON.width / 2, FISHDEX_BUTTON.y + 14, SMALL, CREAM);
         }
+
+        drawSeaEvent(g, game.seaEvent());
 
         if (game.isPaused()) {
             g.setColor(new Color(12, 14, 33, 155));
@@ -351,6 +399,15 @@ final class FishingScene {
         } else {
             prompt(g, "LANCIO " + game.quality(), qualityColor(game.quality()), "Attendi che il pesce abbocchi...");
         }
+    }
+
+    // Targhetta sotto il nome della zona (US-12). Con il mare calmo non c'è nulla da segnalare.
+    private void drawSeaEvent(Graphics2D g, SeaEvent event) {
+        String message = event.message();
+        if (message.isEmpty()) return;
+        int width = g.getFontMetrics(SMALL).stringWidth(message) + 22;
+        plaque(g, 10, 35, width, 21);
+        text(g, message, 10 + width / 2, 49, SMALL, CORAL);
     }
 
     private static Color qualityColor(CastQuality quality) {
@@ -390,7 +447,7 @@ final class FishingScene {
             g.setColor(CORAL);
             g.fillRect(TRACK_X, y, MovingBar.WIDTH, height);
             g.setColor(GREEN);
-            g.fillRect(TRACK_X + game.targetStart(), y, game.quality().targetWidth(), height);
+            g.fillRect(TRACK_X + game.targetStart(), y, game.targetWidth(), height);
         }
         // Il centro della linea bianca coincide con il pixel usato per valutare il clic.
         int x = TRACK_X + game.markerPosition();
@@ -444,7 +501,9 @@ final class FishingScene {
 
     private static void prompt(Graphics2D g, String title, Color color, String hint) {
         plaque(g, RECAST_BUTTON.x, RECAST_BUTTON.y, RECAST_BUTTON.width, RECAST_BUTTON.height);
-        text(g, title, 240, 228, LARGE, color);
+        Font font = g.getFontMetrics(LARGE).stringWidth(title) > RECAST_BUTTON.width - 22
+                ? LARGE.deriveFont(15f) : LARGE;
+        text(g, title, 240, 228, font, color);
         text(g, hint, 240, 245, SMALL, CREAM);
     }
 

@@ -12,7 +12,8 @@ public final class FishingMinigame {
     public static final int REQUIRED_HITS = 3;
     // Durata di una traversata. Il tempo per tentativo resta indipendente dalla velocità.
     public static final long CAST_SWEEP_MS = 960;
-    public static final long STRIKE_SWEEP_MS = 640;
+    /** Tempo base US-08. Per la traversata effettiva usare strikeSweepMs(). */
+    public static final long STRIKE_SWEEP_MS = ZoneDifficulty.NEBBIE.strikeSweepMs();
     public static final long WINDOW_MS = 3200;
     private static final int TARGET_MARGIN = 12;
     private static final int MIN_SHIFT = 60;
@@ -21,6 +22,10 @@ public final class FishingMinigame {
     private int targetStart = -1;
     private final GameClock clock;
     private final FishingSession session;
+    private final FishingDifficulty difficulty;
+    private final SpeciesSelector selector;
+    private final SeaEventGenerator seaEvents;
+    private SeaEvent seaEvent = new CalmSea();
     private FishingState currentState = new ReadyState();
     private String species;
     private CastQuality quality;
@@ -28,11 +33,41 @@ public final class FishingMinigame {
     private long pauseStart;
     private long totalPause;
 
+    /** Pesca senza eventi casuali: il mare è sempre calmo. */
     public FishingMinigame(FishingSession session, GameClock clock) {
-        this.session = Objects.requireNonNull(session);
-        this.clock = Objects.requireNonNull(clock);
+        this(session, clock, SeaEventGenerator.alwaysCalm());
     }
 
+    /** Pesca con gli eventi casuali (US-12). */
+    public FishingMinigame(FishingSession session, GameClock clock, SeaEventGenerator seaEvents) {
+        this(session, clock, seaEvents, ZoneDifficulty.forZone(session.getZone()));
+    }
+
+    public FishingMinigame(FishingSession session, GameClock clock, SeaEventGenerator seaEvents,
+                            FishingDifficulty difficulty) {
+        this(session, clock, seaEvents, difficulty,
+                new SpeciesSelector(session.getZone(), ThreadLocalRandom.current()));
+    }
+
+    public FishingMinigame(FishingSession session, GameClock clock, SeaEventGenerator seaEvents,
+                            FishingDifficulty difficulty, SpeciesSelector selector) {
+        this.selector = Objects.requireNonNull(selector);
+        if (session.getZone() != selector.getZone()) {
+            throw new IllegalArgumentException("Il selettore appartiene a un'altra zona");
+        }
+        this.difficulty = Objects.requireNonNull(difficulty);
+        this.session = Objects.requireNonNull(session);
+        this.clock = Objects.requireNonNull(clock);
+        this.seaEvents = Objects.requireNonNull(seaEvents);
+    }
+
+    public void cast(long waitMs) {
+        if (!canCast()) return;
+        if (waitMs < 0) throw new IllegalArgumentException("Attesa negativa");
+        cast(selector.nextSpecies(), waitMs);
+    }
+
+    /** Firma della US-08 per lanci espliciti, tutorial e simulazioni. */
     public void cast(String species, long waitMs) {
         if (canCast()) currentState.cast(this, species, waitMs);
     }
@@ -41,14 +76,18 @@ public final class FishingMinigame {
         if (species == null || species.isBlank() || waitMs < 0) {
             throw new IllegalArgumentException("Specie o tempo di attesa non valido");
         }
+        selector.checkZone(species);
         clearAttempt();
         this.species = species;
-        setState(new CastingState(nowMs(), waitMs));
+        // L'evento si sceglie al lancio e vale per tutto il tentativo.
+        seaEvent = seaEvents.next();
+        setState(new CastingState(nowMs(), seaEvent.waitMs(waitMs)));
     }
 
     private void clearAttempt() {
         species = null;
         quality = null;
+        seaEvent = new CalmSea();
         attempts.clear();
         hits = 0;
     }
@@ -70,18 +109,18 @@ public final class FishingMinigame {
 
     void beginStrike(long now) {
         moveTarget(-1);
-        setState(new StrikeState(now));
+        setState(new StrikeState(now, strikeSweepMs()));
     }
 
     // Dopo un centro, il nuovo verde non deve coprire lo stesso pixel.
     void moveTarget(int lastHit) {
         // Multipli di 3: anche nella prova ridotta a 2/3 i bordi sono pixel esatti.
-        int last = MovingBar.WIDTH - quality.targetWidth() - TARGET_MARGIN;
+        int last = MovingBar.WIDTH - targetWidth() - TARGET_MARGIN;
         int next;
         do {
             next = 3 * ThreadLocalRandom.current().nextInt(TARGET_MARGIN / 3, last / 3 + 1);
         } while ((targetStart >= 0 && Math.abs(next - targetStart) < MIN_SHIFT)
-                || (lastHit >= next && lastHit < next + quality.targetWidth()));
+                || (lastHit >= next && lastHit < next + targetWidth()));
         targetStart = next;
     }
 
@@ -91,6 +130,15 @@ public final class FishingMinigame {
     }
 
     public int targetStart() { return quality == null ? -1 : targetStart; }
+    /** L'evento modifica i valori della zona, senza accumulare effetti tra tentativi. */
+    public long strikeSweepMs() {
+        return seaEvent.strikeSweepMs(difficulty.strikeSweepMs());
+    }
+
+    public int targetWidth() {
+        return quality == null ? 0 : seaEvent.targetWidth(difficulty.targetWidth(quality));
+    }
+    public SeaEvent seaEvent() { return seaEvent; }
     public int hits() { return hits; }
     public int attempts() { return attempts.size(); }
     public boolean hitAt(int index) { return attempts.get(index); }

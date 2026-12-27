@@ -15,7 +15,10 @@ import fishing.FishingMinigame;
 import fishing.FishingSession;
 import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
+import fishing.SeaEventGenerator;
+import fishing.ZoneDifficulty;
 import intro.Intro;
+import partita.SpeciesCatalog;
 import partita.Zone;
 import intro.IntroListener;
 import intro.StoryIntro;
@@ -161,7 +164,11 @@ public final class GameFacade {
         FishdexRegistrationListener registration = new FishdexRegistrationListener(this, notifier);
         // Una sessione precedente non deve registrare catture nella nuova partita.
         session.subscribe(event -> {
-            if (session == activeSession) registration.onCatch(event);
+            if (session != activeSession) return;
+            if (!SpeciesCatalog.forZone(zone).contains(event.getSpecies())) {
+                throw new IllegalArgumentException("Specie estranea alla zona: " + event.getSpecies());
+            }
+            registration.onCatch(event);
         });
         currentGame.setZone(zone);
         activeSession = session;
@@ -169,11 +176,24 @@ public final class GameFacade {
         return session;
     }
 
+    /** Apre la pesca con il mare sempre calmo. */
     public FishingMinigame openMinigame(GameClock clock, NewSpeciesNotifier notifier) {
+        return openMinigame(clock, notifier, SeaEventGenerator.alwaysCalm());
+    }
+
+    /** Apre la pesca con gli eventi casuali (US-12). */
+    public FishingMinigame openMinigame(GameClock clock, NewSpeciesNotifier notifier,
+                                        SeaEventGenerator seaEvents) {
         Zone zone = currentGame.getZone();
         if (zone == Zone.PALAFITTA) zone = Zone.FOSSA_DELLE_NEBBIE;
+        return openMinigame(zone, clock, notifier, seaEvents);
+    }
+
+    /** Per SoloPesca, cambia la sessione conservando il Fishdex della partita temporanea. */
+    public FishingMinigame openMinigame(Zone zone, GameClock clock, NewSpeciesNotifier notifier,
+                                        SeaEventGenerator seaEvents) {
         FishingSession session = startFishing(zone, notifier);
-        fishing = new FishingMinigame(session, clock);
+        fishing = new FishingMinigame(session, clock, seaEvents, ZoneDifficulty.forZone(session.getZone()));
         return fishing;
     }
 

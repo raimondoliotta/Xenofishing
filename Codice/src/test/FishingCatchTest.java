@@ -22,7 +22,7 @@ public class FishingCatchTest extends TestCase {
     @Override protected void setUp() {
         GameFacade.resetInstance();
         clock = new FakeGameClock();
-        session = new FishingSession(Zone.BARRIERA_DI_COBALTO);
+        session = FishingFixtures.session(Zone.BARRIERA_DI_COBALTO);
         listener = new FakeCatchListener();
         session.subscribe(listener);
         game = new FishingMinigame(session, clock);
@@ -31,7 +31,7 @@ public class FishingCatchTest extends TestCase {
     @Override protected void tearDown() { GameFacade.resetInstance(); }
 
     private void catchOne() {
-        game.cast("Persico", 100);
+        game.cast(100);
         game.frame();
         game.pull();
         clock.advance(100);
@@ -39,8 +39,8 @@ public class FishingCatchTest extends TestCase {
         int notices = listener.getReceived().size();
         long previous = 0;
         for (int n = 0; n < 3; n++) {
-            long phase = (game.targetStart() + 15) * FishingMinigame.STRIKE_SWEEP_MS / 300;
-            clock.advance(2 * FishingMinigame.STRIKE_SWEEP_MS - previous + phase);
+            long phase = (game.targetStart() + 15) * game.strikeSweepMs() / 300;
+            clock.advance(2 * game.strikeSweepMs() - previous + phase);
             previous = phase;
             game.frame();
             game.pull();
@@ -55,7 +55,7 @@ public class FishingCatchTest extends TestCase {
     public void testOneEventWithSpeciesAndZone() {
         session.subscribe(listener);
         catchOne();
-        assertEquals(List.of(new CatchEvent("Persico", Zone.BARRIERA_DI_COBALTO)), listener.getReceived());
+        assertEquals(List.of(new CatchEvent(game.species(), Zone.BARRIERA_DI_COBALTO)), listener.getReceived());
         session.unsubscribe(listener);
         game.dismissCatch();
         catchOne();
@@ -63,10 +63,10 @@ public class FishingCatchTest extends TestCase {
     }
 
     public void testMissPublishesNothing() {
-        game.cast("A", 100);
+        game.cast(100);
         game.pull();
         game.pull(); // Prima del morso.
-        game.cast("B", 0);
+        game.cast(0);
         game.pull();
         game.frame();
         for (int n = 0; n < 3; n++) {
@@ -74,7 +74,7 @@ public class FishingCatchTest extends TestCase {
             game.pull(); // Primo pixel, fuori dal verde.
         }
         assertTrue(game.canCast());
-        game.cast("C", 0);
+        game.cast(0);
         game.pull();
         game.frame();
         for (int n = 0; n < 3; n++) {
@@ -107,13 +107,15 @@ public class FishingCatchTest extends TestCase {
         });
         game = new FishingMinigame(active, clock);
         catchOne();
-        game.dismissCatch();
-        catchOne();
-        assertEquals(List.of("Persico"), notices);
-        assertTrue(facade.continueGame().getFishdex().isCaught("Persico"));
+        String selected = game.species();
+        active.catchFish(selected); // La stessa specie non produce un secondo avviso.
+        assertEquals(List.of(selected), notices);
+        assertTrue(facade.continueGame().getFishdex().isCaught(selected));
         assertEquals(Zone.BARRIERA_DI_COBALTO, facade.getCurrentGame().getZone());
-        active.catchFish("Vecchia sessione");
-        assertFalse(facade.getCurrentGame().getFishdex().isCaught("Vecchia sessione"));
+        String missing = facade.getCurrentGame().getFishdex().getSection(Zone.BARRIERA_DI_COBALTO)
+                .getMissingSpecies().get(0).getName();
+        active.catchFish(missing);
+        assertFalse(facade.getCurrentGame().getFishdex().isCaught(missing));
     }
 
     public void testFailedSaveAllowsRetry() {

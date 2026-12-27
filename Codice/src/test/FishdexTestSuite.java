@@ -15,6 +15,7 @@ public final class FishdexTestSuite {
         suite.addTestSuite(FishdexViewTest.class);
         suite.addTestSuite(FishdexFacadeTest.class);
         suite.addTestSuite(FishdexPanelTest.class);
+        suite.addTestSuite(FishSpritesTest.class);
         return suite;
     }
 

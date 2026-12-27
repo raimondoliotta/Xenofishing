@@ -73,7 +73,7 @@ public class FishdexFacadeTest extends TestCase {
         restart();
         facade.continueGame();
         assertTrue(facade.hasFishdex());
-        assertEquals(4, facade.getCurrentGame().getFishdex().getTotalCount());
+        assertEquals(16, facade.getCurrentGame().getFishdex().getTotalCount());
         assertEquals(1, facade.getCurrentGame().getFishdex()
                 .getSection(Zone.FOSSA_DELLE_NEBBIE).getCaughtCount());
     }
@@ -148,6 +148,6 @@ public class FishdexFacadeTest extends TestCase {
                 + "tutorialCompleted=false;fishdex=Pesce lanterna:1"));
         facade.continueGame();
         assertTrue(facade.hasFishdex());
-        assertEquals("Zona 1/1   Totale 1/4", facade.openFishdex().getProgressLabel());
+        assertEquals("Zona 1/4   Totale 1/16", facade.openFishdex().getProgressLabel());
     }
 }
