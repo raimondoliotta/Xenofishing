@@ -15,6 +15,7 @@ import fishing.FishingMinigame;
 import fishing.FishingSession;
 import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
+import fishing.SeaEventGenerator;
 import intro.Intro;
 import partita.Zone;
 import intro.IntroListener;
@@ -169,11 +170,18 @@ public final class GameFacade {
         return session;
     }
 
+    /** Apre la pesca con il mare sempre calmo. */
     public FishingMinigame openMinigame(GameClock clock, NewSpeciesNotifier notifier) {
+        return openMinigame(clock, notifier, SeaEventGenerator.alwaysCalm());
+    }
+
+    /** Apre la pesca con gli eventi casuali (US-12). */
+    public FishingMinigame openMinigame(GameClock clock, NewSpeciesNotifier notifier,
+                                        SeaEventGenerator seaEvents) {
         Zone zone = currentGame.getZone();
         if (zone == Zone.PALAFITTA) zone = Zone.FOSSA_DELLE_NEBBIE;
         FishingSession session = startFishing(zone, notifier);
-        fishing = new FishingMinigame(session, clock);
+        fishing = new FishingMinigame(session, clock, seaEvents);
         return fishing;
     }
 

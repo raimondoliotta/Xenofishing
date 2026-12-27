@@ -334,6 +334,8 @@ final class FishingScene {
             text(g, "F  FISHDEX", FISHDEX_BUTTON.x + FISHDEX_BUTTON.width / 2, FISHDEX_BUTTON.y + 14, SMALL, CREAM);
         }
 
+        drawSeaEvent(g, game.seaEvent());
+
         if (game.isPaused()) {
             g.setColor(new Color(12, 14, 33, 155));
             g.fillRect(0, 0, 480, 270);
@@ -351,6 +353,15 @@ final class FishingScene {
         } else {
             prompt(g, "LANCIO " + game.quality(), qualityColor(game.quality()), "Attendi che il pesce abbocchi...");
         }
+    }
+
+    // Targhetta sotto il nome della zona (US-12). Con il mare calmo non c'è nulla da segnalare.
+    private void drawSeaEvent(Graphics2D g, SeaEvent event) {
+        String message = event.message();
+        if (message.isEmpty()) return;
+        int width = g.getFontMetrics(SMALL).stringWidth(message) + 22;
+        plaque(g, 10, 35, width, 21);
+        text(g, message, 10 + width / 2, 49, SMALL, CORAL);
     }
 
     private static Color qualityColor(CastQuality quality) {
@@ -390,7 +401,7 @@ final class FishingScene {
             g.setColor(CORAL);
             g.fillRect(TRACK_X, y, MovingBar.WIDTH, height);
             g.setColor(GREEN);
-            g.fillRect(TRACK_X + game.targetStart(), y, game.quality().targetWidth(), height);
+            g.fillRect(TRACK_X + game.targetStart(), y, game.targetWidth(), height);
         }
         // Il centro della linea bianca coincide con il pixel usato per valutare il clic.
         int x = TRACK_X + game.markerPosition();

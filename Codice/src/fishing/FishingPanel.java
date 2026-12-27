@@ -55,10 +55,10 @@ public final class FishingPanel extends JPanel {
         this(facade, new PauseMenu());
     }
 
-    /** Pesca con il menu di pausa del menu principale (US-18). */
+    /** Pesca con il menu di pausa del menu principale (US-18) e gli eventi casuali (US-12). */
     public FishingPanel(GameFacade facade, PauseMenu pauseMenu) {
         this(facade, GameClock.system(), () -> ThreadLocalRandom.current().nextInt(1400, 4001),
-                pauseMenu);
+                pauseMenu, new SeaEventGenerator(() -> ThreadLocalRandom.current().nextInt(100)));
     }
 
     public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs) {
@@ -66,11 +66,16 @@ public final class FishingPanel extends JPanel {
     }
 
     public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs, PauseMenu pauseMenu) {
+        this(facade, clock, waitMs, pauseMenu, SeaEventGenerator.alwaysCalm());
+    }
+
+    public FishingPanel(GameFacade facade, GameClock clock, IntSupplier waitMs, PauseMenu pauseMenu,
+                        SeaEventGenerator seaEvents) {
         this.facade = facade;
         this.waitMs = waitMs;
         this.pauseMenu = pauseMenu;
         scene = new FishingScene();
-        minigame = facade.openMinigame(clock, notifier);
+        minigame = facade.openMinigame(clock, notifier, seaEvents);
         zone = facade.getCurrentGame().getZone();
         setPreferredSize(new Dimension(1280, 720));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

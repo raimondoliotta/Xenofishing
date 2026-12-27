@@ -133,6 +133,7 @@ package "Test JUnit - Story #12" {
     - minigame : FishingMinigame
     # setUp() : void
     + testTideMakesFishBiteSooner()
+    + testTideHitAreaIsNarrower()
     + testStormUsesFasterBar()
     + testEventDoesNotChangeDuringAttempt()
     + testPauseDoesNotConsumeEvent()
@@ -146,11 +147,13 @@ package "Test JUnit - Story #12" {
     # setUp() : void
     # tearDown() : void
     + testDrawnTargetMatchesHitArea()
+    + testMessageAppearsOnlyDuringEvent()
     + testPanelWithoutGeneratorSeaIsCalm()
   }
 
   class FakePercent <<Fake>> {
     - values : Deque<Integer>
+    + FakePercent(numbers : int...)
     + getAsInt() : int
   }
 

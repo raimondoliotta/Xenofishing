@@ -21,6 +21,8 @@ public final class FishingMinigame {
     private int targetStart = -1;
     private final GameClock clock;
     private final FishingSession session;
+    private final SeaEventGenerator seaEvents;
+    private SeaEvent seaEvent = new CalmSea();
     private FishingState currentState = new ReadyState();
     private String species;
     private CastQuality quality;
@@ -28,9 +30,16 @@ public final class FishingMinigame {
     private long pauseStart;
     private long totalPause;
 
+    /** Pesca senza eventi casuali: il mare è sempre calmo. */
     public FishingMinigame(FishingSession session, GameClock clock) {
+        this(session, clock, SeaEventGenerator.alwaysCalm());
+    }
+
+    /** Pesca con gli eventi casuali (US-12). */
+    public FishingMinigame(FishingSession session, GameClock clock, SeaEventGenerator seaEvents) {
         this.session = Objects.requireNonNull(session);
         this.clock = Objects.requireNonNull(clock);
+        this.seaEvents = Objects.requireNonNull(seaEvents);
     }
 
     public void cast(String species, long waitMs) {
@@ -43,12 +52,15 @@ public final class FishingMinigame {
         }
         clearAttempt();
         this.species = species;
-        setState(new CastingState(nowMs(), waitMs));
+        // L'evento si sceglie al lancio e vale per tutto il tentativo.
+        seaEvent = seaEvents.next();
+        setState(new CastingState(nowMs(), seaEvent.waitMs(waitMs)));
     }
 
     private void clearAttempt() {
         species = null;
         quality = null;
+        seaEvent = new CalmSea();
         attempts.clear();
         hits = 0;
     }
@@ -70,18 +82,18 @@ public final class FishingMinigame {
 
     void beginStrike(long now) {
         moveTarget(-1);
-        setState(new StrikeState(now));
+        setState(new StrikeState(now, seaEvent.strikeSweepMs(STRIKE_SWEEP_MS)));
     }
 
     // Dopo un centro, il nuovo verde non deve coprire lo stesso pixel.
     void moveTarget(int lastHit) {
         // Multipli di 3: anche nella prova ridotta a 2/3 i bordi sono pixel esatti.
-        int last = MovingBar.WIDTH - quality.targetWidth() - TARGET_MARGIN;
+        int last = MovingBar.WIDTH - targetWidth() - TARGET_MARGIN;
         int next;
         do {
             next = 3 * ThreadLocalRandom.current().nextInt(TARGET_MARGIN / 3, last / 3 + 1);
         } while ((targetStart >= 0 && Math.abs(next - targetStart) < MIN_SHIFT)
-                || (lastHit >= next && lastHit < next + quality.targetWidth()));
+                || (lastHit >= next && lastHit < next + targetWidth()));
         targetStart = next;
     }
 
@@ -91,6 +103,9 @@ public final class FishingMinigame {
     }
 
     public int targetStart() { return quality == null ? -1 : targetStart; }
+    /** Ampiezza del bersaglio: dipende dal lancio e dall'evento in corso. */
+    public int targetWidth() { return quality == null ? 0 : seaEvent.targetWidth(quality.targetWidth()); }
+    public SeaEvent seaEvent() { return seaEvent; }
     public int hits() { return hits; }
     public int attempts() { return attempts.size(); }
     public boolean hitAt(int index) { return attempts.get(index); }
