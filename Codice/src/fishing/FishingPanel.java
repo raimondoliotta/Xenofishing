@@ -412,7 +412,8 @@ public final class FishingPanel extends JPanel {
         FishingResult result = minigame.result().orElse(null);
         scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
                 result, minigame.isStriking(), minigame.species());
-        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), saveFailed, facade.hasFishdex());
+        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), notifier.getBaitMessage(),
+                saveFailed, facade.hasFishdex());
         if (showPracticeZones()) {
             scene.drawPracticeZones(g, practiceZones, zone, facade.getCurrentGame().getFishdex());
         }

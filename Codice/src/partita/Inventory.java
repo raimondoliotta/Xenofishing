@@ -21,8 +21,17 @@ public class Inventory {
     }
 
     public Inventory(List<Boolean> rods, List<Boolean> baits) {
-        this.rods = new ArrayList<>(rods);
-        this.baits = new ArrayList<>(baits);
+        this.rods = filled(rods, NUM_RODS);
+        this.baits = filled(baits, NUM_BAITS);
+    }
+
+    /** Un salvataggio incompleto non deve lasciare posizioni mancanti. */
+    private static List<Boolean> filled(List<Boolean> flags, int size) {
+        List<Boolean> all = new ArrayList<>(flags);
+        while (all.size() < size) {
+            all.add(Boolean.FALSE);
+        }
+        return all;
     }
 
     public boolean hasRod(int index) {

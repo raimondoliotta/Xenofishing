@@ -17,8 +17,10 @@ import fishing.FishingSession;
 import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
 import fishing.SeaEventGenerator;
+import fishing.SpecialBaitListener;
 import fishing.ZoneDifficulty;
 import intro.Intro;
+import partita.Bait;
 import partita.SpeciesCatalog;
 import partita.Zone;
 import intro.IntroListener;
@@ -144,6 +146,11 @@ public final class GameFacade {
         game.restore(memento);
         endFishing();
         currentGame = game;
+        // I salvataggi precedenti alla US-13 possono avere zone complete senza esca.
+        // Non serve salvare subito: il controllo si ripete a ogni "Continua".
+        for (Zone zone : Zone.values()) {
+            if (deservesBait(zone)) currentGame.getInventory().setBait(Bait.forZone(zone).getIndex(), true);
+        }
         return currentGame;
     }
 
@@ -171,6 +178,7 @@ public final class GameFacade {
         if (currentGame == null) throw new IllegalStateException("Partita non avviata");
         FishingSession session = new FishingSession(zone);
         FishdexRegistrationListener registration = new FishdexRegistrationListener(this, notifier);
+        SpecialBaitListener bait = new SpecialBaitListener(this, notifier);
         // Una sessione precedente non deve registrare catture nella nuova partita.
         session.subscribe(event -> {
             if (session != activeSession) return;
@@ -178,6 +186,7 @@ public final class GameFacade {
                 throw new IllegalArgumentException("Specie estranea alla zona: " + event.getSpecies());
             }
             registration.onCatch(event);
+            bait.onCatch(event); // Dopo la registrazione: la zona puo' essere appena diventata completa.
         });
         activeMap = null;
         dockedFrom = null;
@@ -276,6 +285,30 @@ public final class GameFacade {
             throw error;
         }
         return true;
+    }
+
+    /**
+     * Consegna l'esca speciale della zona e salva (US-13).
+     *
+     * @return true se l'esca e' stata consegnata adesso; false se manca qualche specie o c'e' gia'
+     */
+    public boolean giveSpecialBait(Zone zone) {
+        if (currentGame == null || !deservesBait(zone)) return false;
+        int index = Bait.forZone(zone).getIndex();
+        currentGame.getInventory().setBait(index, true);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.getInventory().setBait(index, false);
+            throw failure;
+        }
+        return true;
+    }
+
+    private boolean deservesBait(Zone zone) {
+        Bait bait = Bait.forZone(zone);
+        return bait != Bait.NESSUNA && currentGame.getFishdex().getSection(zone).isComplete()
+                && !currentGame.getInventory().hasBait(bait.getIndex());
     }
 
     public boolean isPaused() {

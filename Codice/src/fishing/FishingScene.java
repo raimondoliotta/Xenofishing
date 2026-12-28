@@ -593,7 +593,7 @@ final class FishingScene {
     }
 
     void drawHud(Graphics2D g, Zone zone, FishingMinigame game, FishingResult result,
-                 String newSpecies, boolean saveFailed, boolean fishdexOwned) {
+                 String newSpecies, String specialBait, boolean saveFailed, boolean fishdexOwned) {
         String name = zone.getDisplayName().toUpperCase(Locale.ROOT);
         int width = g.getFontMetrics(SMALL).stringWidth(name) + 22;
         plaque(g, 10, 9, width, 21);
@@ -622,6 +622,7 @@ final class FishingScene {
             drawMeter(g, game);
         } else if (result != null) {
             showResult(g, result, game, newSpecies, saveFailed);
+            if (!specialBait.isEmpty()) drawSpecialBait(g, specialBait);
         } else if (game.canCast()) {
             prompt(g, "LANCIA LA LENZA", GOLD, "Clic sinistro per avviare la barra");
         } else {
@@ -636,6 +637,13 @@ final class FishingScene {
         int width = g.getFontMetrics(SMALL).stringWidth(message) + 22;
         plaque(g, 10, 35, width, 21);
         text(g, message, 10 + width / 2, 49, SMALL, CORAL);
+    }
+
+    // Targhetta sopra il risultato (US-13): resta finche' il giocatore chiude la cattura.
+    private static void drawSpecialBait(Graphics2D g, String message) {
+        int width = g.getFontMetrics(SMALL).stringWidth(message) + 22;
+        plaque(g, 240 - width / 2, 181, width, 21);
+        text(g, message, 240, 195, SMALL, GOLD);
     }
 
     private static Color qualityColor(CastQuality quality) {
