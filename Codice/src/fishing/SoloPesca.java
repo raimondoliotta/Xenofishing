@@ -24,12 +24,8 @@ public final class SoloPesca {
             facade.giveFishdex(); // Qui non c'e' il dialogo con Capitan Venny.
 
             FishingPanel panel = new FishingPanel(facade);
-<<<<<<< HEAD
             panel.enablePracticeZones();
-            JFrame frame = new JFrame("Xenofishing - Solo pesca");
-=======
             Finestra frame = new Finestra("Xenofishing - Solo pesca");
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.quandoPerdeIlFocus(panel::onFocusLost);
             frame.mostra(panel);

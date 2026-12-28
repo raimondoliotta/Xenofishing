@@ -10,10 +10,6 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import javax.swing.SwingUtilities;
 import junit.framework.TestCase;
-<<<<<<< HEAD
-=======
-import menu.PauseMenu;
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
 
 public class SeaEventPanelTest extends TestCase {
     private static final int GREEN = 0x6EFBAE;
@@ -30,11 +26,7 @@ public class SeaEventPanelTest extends TestCase {
         clock = new FakeGameClock();
         percent = new FakePercent(0);
         SwingUtilities.invokeAndWait(() -> {
-<<<<<<< HEAD
             panel = new FishingPanel(facade, clock, () -> 1500,
-=======
-            panel = new FishingPanel(facade, clock, () -> 1500, new PauseMenu(),
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
                     new SeaEventGenerator(percent));
             panel.setSize(480, 270);
         });
@@ -91,11 +83,7 @@ public class SeaEventPanelTest extends TestCase {
 
     public void testPanelWithoutGeneratorSeaIsCalm() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-<<<<<<< HEAD
             FishingPanel calm = new FishingPanel(GameFacade.getInstance(), clock, () -> 1500);
-=======
-            FishingPanel calm = new FishingPanel(GameFacade.getInstance(), clock, () -> 1500, new PauseMenu());
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
             FishingMinigame game = calm.getMinigame();
             for (int cast = 0; cast < 20; cast++) {
                 calm.onLeftPress(); // Lancia.

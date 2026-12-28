@@ -12,6 +12,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import travel.TravelMap;
+import travel.ZoneStop;
 import fishdex.FishdexView;
 import partita.Fishdex;
 import partita.SpeciesEntry;
@@ -57,25 +61,249 @@ final class FishingScene {
         deck.dispose();
     }
 
-    void drawMap(Graphics2D g, Zone zone) {
+    static final Rectangle CLOSE_MAP = new Rectangle(145, 231, 190, 21);
+    private static final Point COMPASS = new Point(237, 136);
+    private static final Rectangle BASE_LABEL = new Rectangle(207, 172, 60, 18);
+    static final Rectangle BASE_DEX = new Rectangle(342, 6, 69, 18);
+    static final Rectangle BASE_PAUSE = new Rectangle(415, 6, 58, 18);
+
+    // Targhette dell'illustrazione e punti della rotta, sulla stessa griglia dei clic.
+    private record MapSpot(Rectangle label, Point pin) {
+        Rectangle badge() {
+            return new Rectangle(label.x + label.width / 2 - 48, label.y + label.height + 1, 96, 19);
+        }
+
+        boolean contains(int x, int y) {
+            return label.contains(x, y) || badge().contains(x, y)
+                    || (Math.abs(x - pin.x) <= 13 && y >= pin.y - 20 && y <= pin.y + 12);
+        }
+    }
+
+    private static final Map<Zone, MapSpot> STOPS = Map.of(
+            Zone.FOSSA_DELLE_NEBBIE, new MapSpot(new Rectangle(48, 24, 110, 38), new Point(190, 100)),
+            Zone.BARRIERA_DI_COBALTO, new MapSpot(new Rectangle(314, 24, 94, 28), new Point(297, 93)),
+            Zone.OCEANO_FLUORESCENTE, new MapSpot(new Rectangle(58, 167, 92, 29), new Point(166, 198)),
+            Zone.GRANDE_GOLA_BLU, new MapSpot(new Rectangle(344, 162, 86, 29), new Point(267, 205)));
+
+    Optional<Zone> zoneAt(int x, int y) {
+        if (COMPASS.distanceSq(x, y) <= 35 * 35 || BASE_LABEL.contains(x, y)) {
+            return Optional.of(Zone.PALAFITTA);
+        }
+        for (var entry : STOPS.entrySet()) {
+            if (entry.getValue().contains(x, y)) return Optional.of(entry.getKey());
+        }
+        return Optional.empty();
+    }
+
+    void drawMap(Graphics2D g, TravelMap map, Zone hovered) {
         g.drawImage(chart, 0, 0, 480, 270, null);
-        // Il segnaposto punta alla tappa della zona corrente sulla rotta disegnata.
-        Point stop = switch (zone) {
-            case FOSSA_DELLE_NEBBIE -> new Point(190, 100);
-            case BARRIERA_DI_COBALTO -> new Point(297, 93);
-            case OCEANO_FLUORESCENTE -> new Point(166, 198);
-            case GRANDE_GOLA_BLU -> new Point(267, 205);
-            case PALAFITTA -> throw new IllegalStateException("Zona di pesca non valida");
-        };
-        g.translate(stop.x, stop.y);
+        boolean available = map.canSelect(Zone.PALAFITTA);
+        for (ZoneStop stop : map.stops()) {
+            MapSpot spot = STOPS.get(stop.zone());
+            boolean current = stop.zone() == map.current();
+            boolean selected = hovered == stop.zone();
+            available |= map.canSelect(stop.zone());
+            drawStop(g, spot, stop, current, selected);
+        }
+        boolean atBase = map.current() == Zone.PALAFITTA;
+        boolean overBase = hovered == Zone.PALAFITTA;
+        if (overBase || atBase) {
+            g.setColor(GREEN);
+            g.drawOval(COMPASS.x - 29, COMPASS.y - 29, 58, 58);
+        }
+        plaque(g, BASE_LABEL.x, BASE_LABEL.y, BASE_LABEL.width, BASE_LABEL.height);
+        text(g, atBase ? "SEI QUI" : "BASE", COMPASS.x, BASE_LABEL.y + 13, SMALL,
+                atBase || overBase ? GREEN : CREAM);
+        String hint = !map.canTravel() ? "SOLO CONSULTAZIONE"
+                : overBase ? "VAI ALLA PALAFITTA"
+                : available ? "SCEGLI LA DESTINAZIONE" : "NESSUN MARE SBLOCCATO";
+        g.setFont(SMALL);
+        int halfWidth = g.getFontMetrics().stringWidth(hint) / 2 + 8;
         g.setColor(INK);
-        g.fillPolygon(new int[]{-9, 9, 0}, new int[]{-19, -19, -5}, 3);
-        g.setColor(GREEN);
-        g.fillPolygon(new int[]{-7, 7, 0}, new int[]{-18, -18, -7}, 3);
-        g.drawOval(-7, -7, 14, 14);
-        g.translate(-stop.x, -stop.y);
-        plaque(g, 150, 227, 180, 22);
-        text(g, "M   TORNA ALLA PESCA", 240, 242, SMALL, CREAM);
+        g.fillRect(240 - halfWidth, 216, halfWidth * 2, 15);
+        text(g, hint, 240, 227, SMALL, GOLD);
+        plaque(g, CLOSE_MAP.x, CLOSE_MAP.y, CLOSE_MAP.width, CLOSE_MAP.height);
+        text(g, atBase ? "M   TORNA ALLA BASE" : "M   TORNA ALLA PESCA", 240, CLOSE_MAP.y + 14, SMALL, CREAM);
+    }
+
+    // La Palafitta condivide il fondale animato del menu. Il caricamento avviene al primo attracco.
+    private static final class Pier {
+        static final BufferedImage[] BAY;
+        static final BufferedImage MARKET = new BufferedImage(480, 270, BufferedImage.TYPE_INT_ARGB);
+        static final Font KEY = new Font(Font.MONOSPACED, Font.BOLD, 10);
+
+        static {
+            Graphics2D g = MARKET.createGraphics();
+            try {
+                BAY = FishingAssets.loadPierFrames();
+                // L'area del logo nel menu viene riempita con le stesse bande del cielo.
+                int[] bands = {0, 14, 28, 41, 52};
+                int[] sky = {0x1e144a, 0x32214e, 0x462e53, 0x5b3b58};
+                for (int i = 0; i < sky.length; i++) {
+                    g.setColor(new Color(sky[i]));
+                    g.fillRect(128, bands[i], 224, bands[i + 1] - bands[i]);
+                }
+                g.setColor(CREAM);
+                for (int[] star : new int[][]{{132,18},{152,6},{182,25},{191,43},{216,12},{258,18},
+                        {287,34},{312,12},{328,43},{343,29},{226,39},{273,5}}) {
+                    g.fillRect(star[0], star[1], 1, 1);
+                }
+                g.fillRect(173, 31, 5, 1);
+                g.fillRect(175, 29, 1, 5);
+                g.fillRect(293, 15, 3, 1);
+                g.fillRect(294, 14, 1, 3);
+
+                // Banco, tenda e bancone di Venny nelle coordinate native della tavola di dialogo.
+                BufferedImage stall = FishingAssets.loadImage("intro/dialogo_palafitta_01.png");
+                g.drawImage(stall, 77, 116, 225, 190, 404, 136, 996, 432, null);
+                g.drawImage(stall, 71, 98, 231, 116, 380, 64, 1020, 136, null);
+                g.drawImage(stall, 72, 190, 230, 222, 384, 432, 1016, 560, null);
+                g.setColor(BRASS);
+                g.fillRect(77, 94, 5, 4);
+                g.fillRect(220, 94, 5, 4);
+                g.setColor(GOLD);
+                g.fillRect(77, 94, 1, 4);
+                g.fillRect(220, 94, 1, 4);
+                drawBunting(g);
+                g.drawImage(FishingAssets.loadImage("personaggi/Claudio_Laterale.png"), 231, 133, 68, 90, null);
+            } catch (IOException error) {
+                throw new UncheckedIOException("Impossibile caricare la Palafitta", error);
+            } finally {
+                g.dispose();
+            }
+        }
+
+        private static void drawBunting(Graphics2D g) {
+            g.setColor(INK);
+            g.fillRect(13, 135, 5, 87);
+            g.setColor(BRASS);
+            g.fillRect(14, 136, 3, 86);
+            g.setColor(GOLD);
+            g.fillRect(14, 136, 1, 86);
+            g.setColor(INK);
+            g.fillRect(10, 126, 11, 12);
+            g.fillRect(12, 124, 7, 2);
+            g.setColor(GOLD);
+            g.fillRect(12, 128, 7, 8);
+            g.setColor(CREAM);
+            g.fillRect(13, 129, 4, 6);
+            Color[] flags = {CORAL, GOLD, new Color(66, 207, 197)};
+            for (int i = 0; i <= 59; i++) {
+                int x = 17 + i;
+                int y = 131 - i * i / 145;
+                g.setColor(INK);
+                g.fillRect(x, y, 1, 2);
+                int p = i % 12;
+                if (p >= 2 && p <= 10) {
+                    g.setColor(flags[i / 12 % flags.length]);
+                    g.fillRect(x, y + 2, 1, 10 - 2 * Math.abs(p - 6));
+                }
+            }
+        }
+    }
+
+    // Sagoma della barca della GIF, compresi il remo, la lanterna e la bandiera.
+    private static final Polygon DOCKED_BOAT = new Polygon(
+            new int[]{384,389,401,404,420,430,436,449,451,465,464,455,456,449,413,404,391,398,390},
+            new int[]{215,198,198,210,210,199,199,201,196,196,206,206,220,234,235,245,243,233,227}, 19);
+
+    static boolean onMooredBoat(int x, int y) {
+        return DOCKED_BOAT.contains(x, y) || (x >= 413 && x <= 430 && y >= 180 && y <= 196);
+    }
+
+    void drawBase(Graphics2D g, long frame, boolean hasDex, boolean paused, boolean boatHovered) {
+        g.drawImage(Pier.BAY[Math.floorMod(frame, Pier.BAY.length)], 0, 0, null);
+        g.drawImage(Pier.MARKET, 0, 0, null);
+        if (paused) {
+            g.setColor(new Color(10, 13, 34, 128));
+            g.fillRect(0, 0, 480, 270);
+            plaque(g, 187, 56, 106, 23);
+            text(g, "IN PAUSA", 240, 73, LARGE, GOLD);
+        } else {
+            if (boatHovered) {
+                plaque(g, 395, 161, 52, 18);
+                text(g, "MAPPA", 421, 174, Pier.KEY, GREEN);
+            }
+            g.setColor(INK);
+            g.fillPolygon(new int[]{413, 429, 421}, new int[]{184, 184, 195}, 3);
+            g.setColor(boatHovered ? GREEN : GOLD);
+            g.fillPolygon(new int[]{415, 427, 421}, new int[]{185, 185, 193}, 3);
+        }
+        if (hasDex) {
+            plaque(g, BASE_DEX.x, BASE_DEX.y, BASE_DEX.width, BASE_DEX.height);
+            g.setColor(paused ? MUTED : GREEN);
+            g.fillRect(BASE_DEX.x + 7, BASE_DEX.y + 4, 9, 10);
+            g.setColor(NIGHT);
+            g.fillRect(BASE_DEX.x + 9, BASE_DEX.y + 4, 1, 9);
+            g.setColor(CREAM);
+            g.fillRect(BASE_DEX.x + 8, BASE_DEX.y + 12, 8, 1);
+            text(g, "FISHDEX", BASE_DEX.x + 42, BASE_DEX.y + 12, Pier.KEY, paused ? MUTED : CREAM);
+        }
+        plaque(g, BASE_PAUSE.x, BASE_PAUSE.y, BASE_PAUSE.width, BASE_PAUSE.height);
+        int x = BASE_PAUSE.x + 7, y = BASE_PAUSE.y + 5;
+        g.setColor(GOLD);
+        if (paused) {
+            text(g, "RIPRENDI", BASE_PAUSE.x + 29, BASE_PAUSE.y + 12, Pier.KEY, GOLD);
+        } else {
+            g.fillRect(x, y, 3, 8);
+            g.fillRect(x + 5, y, 3, 8);
+            text(g, "PAUSA", BASE_PAUSE.x + 36, BASE_PAUSE.y + 12, Pier.KEY, CREAM);
+        }
+    }
+
+    private static void drawStop(Graphics2D g, MapSpot spot, ZoneStop stop, boolean current, boolean hovered) {
+        Point pin = spot.pin();
+        Rectangle badge = spot.badge();
+        if (hovered) {
+            Rectangle label = spot.label();
+            g.setColor(GREEN);
+            g.drawRect(label.x - 2, label.y - 2, label.width + 3, label.height + 3);
+            g.drawOval(pin.x - 9, pin.y - 9, 18, 18);
+        }
+        if (current) {
+            g.setColor(INK);
+            g.fillPolygon(new int[]{pin.x - 9, pin.x + 9, pin.x},
+                    new int[]{pin.y - 19, pin.y - 19, pin.y - 5}, 3);
+            g.setColor(GREEN);
+            g.fillPolygon(new int[]{pin.x - 7, pin.x + 7, pin.x},
+                    new int[]{pin.y - 18, pin.y - 18, pin.y - 7}, 3);
+            g.drawOval(pin.x - 7, pin.y - 7, 14, 14);
+        }
+        plaque(g, badge.x, badge.y, badge.width, badge.height);
+        int x = badge.x + 10;
+        int y = badge.y + 5;
+        String status;
+        Color color;
+        if (!stop.unlocked()) {
+            color = CORAL;
+            status = "BLOCCATA";
+            g.setColor(color);
+            g.drawRect(x + 2, y, 4, 5);
+            g.fillRect(x, y + 4, 9, 6);
+            g.setColor(NIGHT);
+            g.fillRect(x + 4, y + 6, 1, 3);
+        } else {
+            color = current || hovered ? GREEN : CREAM;
+            int missing = stop.missingCount().orElse(-1);
+            status = switch (missing) {
+                case -1 -> current ? "SEI QUI" : "SBLOCCATA";
+                case 0 -> "COMPLETA";
+                case 1 -> "MANCA 1";
+                default -> "MANCANO " + missing;
+            };
+            g.setColor(current || hovered ? GREEN : GOLD);
+            if (current) {
+                g.fillRect(x + 3, y, 2, 10);
+                g.fillRect(x, y + 3, 8, 2);
+                g.fillRect(x + 1, y + 8, 6, 2);
+                g.fillRect(x - 1, y + 6, 2, 2);
+                g.fillRect(x + 7, y + 6, 2, 2);
+            } else {
+                g.fillRect(x, y + 4, 8, 2);
+                for (int i = 0; i < 5; i++) g.fillRect(x + 4 + i, y + i, 1, 10 - 2 * i);
+            }
+        }
+        text(g, status, badge.x + 54, badge.y + 13, SMALL, color);
     }
 
     static Rectangle fishdexTab(int index) {

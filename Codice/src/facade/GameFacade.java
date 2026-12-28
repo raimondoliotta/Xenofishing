@@ -1,6 +1,7 @@
 package facade;
 
 import java.util.List;
+import java.util.Optional;
 
 import builder.NewGameDirector;
 import builder.StarterGameBuilder;
@@ -16,10 +17,7 @@ import fishing.FishingSession;
 import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
 import fishing.SeaEventGenerator;
-<<<<<<< HEAD
 import fishing.ZoneDifficulty;
-=======
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
 import intro.Intro;
 import partita.SpeciesCatalog;
 import partita.Zone;
@@ -30,6 +28,10 @@ import partita.GameMemento;
 import partita.SaveManager;
 import salvataggio.FileStorage;
 import salvataggio.StorageStrategy;
+import travel.CampaignZoneAccess;
+import travel.PracticeZoneAccess;
+import travel.TravelMap;
+import travel.ZoneAccess;
 
 /** Facade (Singleton): unico punto d'accesso del menu alla logica di gioco. */
 public final class GameFacade {
@@ -41,6 +43,10 @@ public final class GameFacade {
     private Game currentGame;
     private FishingMinigame fishing;
     private FishingSession activeSession;
+    private ZoneAccess access = new CampaignZoneAccess();
+    private TravelMap activeMap;
+    private Zone dockedFrom;
+    private boolean basePaused;
     private ExitHandler exitHandler;
 
     private GameFacade() {
@@ -173,6 +179,9 @@ public final class GameFacade {
             }
             registration.onCatch(event);
         });
+        activeMap = null;
+        dockedFrom = null;
+        basePaused = false;
         currentGame.setZone(zone);
         activeSession = session;
         fishing = null;
@@ -192,16 +201,68 @@ public final class GameFacade {
         return openMinigame(zone, clock, notifier, seaEvents);
     }
 
-    /** Per SoloPesca, cambia la sessione conservando il Fishdex della partita temporanea. */
+    /** Crea la sessione iniziale o quella della destinazione già verificata. */
     public FishingMinigame openMinigame(Zone zone, GameClock clock, NewSpeciesNotifier notifier,
                                         SeaEventGenerator seaEvents) {
         FishingSession session = startFishing(zone, notifier);
-<<<<<<< HEAD
         fishing = new FishingMinigame(session, clock, seaEvents, ZoneDifficulty.forZone(session.getZone()));
-=======
-        fishing = new FishingMinigame(session, clock, seaEvents);
->>>>>>> 8ff1c845a3227284d0d09db6564ab43b4f738652
         return fishing;
+    }
+
+    /** Solo per la partita temporanea aperta dal launcher SoloPesca. */
+    public void enablePracticeZones() {
+        if (fishing == null || !hasFishdex() || activeMap != null) {
+            throw new IllegalStateException("Partita di prova non disponibile");
+        }
+        access = new PracticeZoneAccess();
+    }
+
+    public TravelMap openTravelMap() {
+        if (fishing == null && dockedFrom == null) throw new IllegalStateException("Pesca non avviata");
+        if (activeMap == null) {
+            // Sulla Palafitta non esiste un minigioco. In mare si controlla prima della pausa.
+            boolean ready = dockedFrom != null || fishing.canCast();
+            activeMap = TravelMap.capture(currentGame, access, isPaused(), ready);
+            pauseGame();
+        }
+        return activeMap;
+    }
+
+    public void closeTravelMap() {
+        if (activeMap == null) return;
+        boolean resume = !activeMap.wasPaused();
+        activeMap = null;
+        if (resume) resumeGame();
+    }
+
+    private boolean canDepartFor(Zone target) {
+        return activeMap != null && isPaused() && currentGame.getZone() == activeMap.current()
+                && activeMap.canSelect(target);
+    }
+
+    /** Attracco alla Palafitta. Si conserva la partita, ma nessuna sessione può più notificare catture. */
+    public boolean tryDock() {
+        if (!canDepartFor(Zone.PALAFITTA)) return false;
+        dockedFrom = activeMap.current();
+        activeMap = null;
+        activeSession = null;
+        fishing = null;
+        basePaused = false;
+        currentGame.setZone(Zone.PALAFITTA);
+        return true;
+    }
+
+    /** Mare di provenienza per il pulsante di ritorno della base. */
+    public Zone getDockedFrom() { return dockedFrom; }
+
+    /** Un rifiuto lascia aperta la mappa e conserva la sessione sospesa. */
+    public Optional<FishingMinigame> tryTravel(Zone target, GameClock clock, NewSpeciesNotifier notifier,
+                                              SeaEventGenerator events) {
+        if (!canDepartFor(target) || !access.isUnlocked(currentGame, target)) {
+            return Optional.empty();
+        }
+        // startFishing invalida la vecchia mappa e le notifiche della sessione precedente.
+        return Optional.of(openMinigame(target, clock, notifier, events));
     }
 
     public boolean registerCatch(String species) {
@@ -218,18 +279,25 @@ public final class GameFacade {
     }
 
     public boolean isPaused() {
-        return fishing != null && fishing.isPaused();
+        return dockedFrom != null ? basePaused : fishing != null && fishing.isPaused();
     }
 
     public void pauseGame() {
-        if (fishing != null) fishing.pause();
+        if (dockedFrom != null) basePaused = true;
+        else if (fishing != null) fishing.pause();
     }
 
     public void resumeGame() {
-        if (fishing != null) fishing.resume();
+        if (activeMap != null) return;
+        if (dockedFrom != null) basePaused = false;
+        else if (fishing != null) fishing.resume();
     }
 
     private void endFishing() {
+        activeMap = null;
+        dockedFrom = null;
+        basePaused = false;
+        access = new CampaignZoneAccess();
         activeSession = null;
         fishing = null;
     }
