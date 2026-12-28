@@ -8,7 +8,9 @@ package "Interfaccia HUD" {
     - zoneLabel : String
     - rodLabel : String
     - baitLabel : String
+    - visible : boolean
     + show() : void
+    + isVisible() : boolean
     + update(g : Game) : void
     + getZoneLabel() : String
     + getRodLabel() : String
@@ -23,6 +25,21 @@ package "Facade (Singleton)" {
     + changeZone(z : Zone) : void
     + equipRod(r : Rod) : void
     + equipBait(b : Bait) : void
+    + nextRod() : Rod
+    + nextBait() : Bait
+    + canChangeRod() : boolean
+    + canChangeBait() : boolean
+  }
+}
+
+' ---------------- Interfaccia di pesca ----------------
+package "Interfaccia di pesca (Swing)" {
+  class FishingPanel <<View>> {
+    - hud : HudView
+    - clickEquipment(x : int, y : int) : boolean
+  }
+  class FishingScene {
+    ~ drawEquipment(g : Graphics2D, hud : HudView, ...) : void
   }
 }
 
@@ -42,6 +59,8 @@ package "Partita (Observer, Memento)" {
     + equipBait(b : Bait) : void
     + getEquippedRod() : Rod
     + getEquippedBait() : Bait
+    + owns(r : Rod) : boolean
+    + owns(b : Bait) : boolean
   }
 
   class Inventory {
@@ -68,6 +87,7 @@ package "Partita (Observer, Memento)" {
     ESCA_COBALTO
     ESCA_FLUORESCENTE
     ESCA_ABISSALE
+    + {static} forZone(z : Zone) : Bait
     + getIndex() : int
     + getDisplayName() : String
   }
@@ -89,6 +109,7 @@ package "Test JUnit - Story #19" {
     + testHudUpdatesOnZoneChange()
     + testHudUpdatesOnRodChange()
     + testHudUpdatesOnBaitChange()
+    + testClickOnBaitEquipsItWithoutCasting()
   }
 
   class EquipmentTest <<TestCase>> {
@@ -97,6 +118,9 @@ package "Test JUnit - Story #19" {
     # tearDown() : void
     + testCannotEquipUnownedRodOrBait()
     + testEquippedItemsSavedOnContinue()
+    + testNextItemSkipsUnowned()
+    + testOldSaveUsesStarterEquipment()
+    + testFailedSaveKeepsPreviousEquipment()
   }
 
   class HudTestSuite <<TestSuite>> {
@@ -108,6 +132,9 @@ package "Test JUnit - Story #19" {
 ' Observer
 HudListener <|.. HudView
 Game o-- HudListener : notifica
+FishingPanel --> HudView : mostra
+FishingPanel *-- FishingScene
+FishingPanel --> GameFacade : openHud()\nequipRod() / equipBait()
 
 ' Facade e Partita
 GameFacade --> Game : currentGame
@@ -142,6 +169,8 @@ note top of HudTestSuite
     "Canna Base" e "Nessuna esca"
   - si aggiorna da solo cambiando zona, canna o esca
   - l'equipaggiamento resta salvato con "Continua"
+  - un clic sulla targhetta di canna o esca passa
+    alla successiva posseduta
 end note
 
 @enduml

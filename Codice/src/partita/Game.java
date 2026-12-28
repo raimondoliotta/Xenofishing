@@ -5,9 +5,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Partita in corso. E' il Product del Builder e l'Originator del Memento.
+ * Partita in corso. E' il Product del Builder, l'Originator del Memento
+ * e il Publisher dell'Observer che tiene aggiornato l'HUD.
  * Lo stato viene serializzato come stringa nel formato:
- * zone=PALAFITTA;level=0;rods=1,0,0,0,0;baits=0,0,0,0,0;tutorialCompleted=false;fishdexOwned=false;rocketAssembled=false;fishdex=nome:1|altro:0
+ * zone=PALAFITTA;level=0;rods=1,0,0,0;baits=0,0,0,0;equippedRod=CANNA_BASE;equippedBait=NESSUNA;tutorialCompleted=false;fishdexOwned=false;rocketAssembled=false;fishdex=nome:1|altro:0
  * La zona di ogni specie non viene salvata: fa parte del catalogo costruito dal Director.
  */
 public class Game {
@@ -19,6 +20,9 @@ public class Game {
     private boolean tutorialCompleted;
     private boolean fishdexOwned;
     private boolean rocketAssembled;
+    private Rod equippedRod = Rod.CANNA_BASE;
+    private Bait equippedBait = Bait.NESSUNA;
+    private final List<HudListener> listeners = new ArrayList<>();
 
     public boolean isTutorialCompleted() { return tutorialCompleted; }
     public void setTutorialCompleted(boolean value) { tutorialCompleted = value; }
@@ -38,12 +42,56 @@ public class Game {
         this.level = 0;
     }
 
+    // ------------------------- Observer (US-19) -------------------------
+
+    /** Iscrive l'HUD e lo aggiorna subito con lo stato attuale. */
+    public void subscribe(HudListener l) {
+        listeners.add(l);
+        l.update(this);
+    }
+
+    private void notifyListeners() {
+        for (HudListener l : new ArrayList<>(listeners)) {
+            l.update(this);
+        }
+    }
+
+    // ------------------------- equipaggiamento (US-19) -------------------------
+
+    public Rod getEquippedRod() { return equippedRod; }
+    public Bait getEquippedBait() { return equippedBait; }
+
+    public void equipRod(Rod r) {
+        if (!owns(r)) throw new IllegalArgumentException("Canna non posseduta: " + r);
+        equippedRod = r;
+        notifyListeners();
+    }
+
+    /** Bait.NESSUNA toglie l'esca. */
+    public void equipBait(Bait b) {
+        if (!owns(b)) throw new IllegalArgumentException("Esca non posseduta: " + b);
+        equippedBait = b;
+        notifyListeners();
+    }
+
+    public boolean owns(Rod r) {
+        return inventory.hasRod(r.getIndex());
+    }
+
+    public boolean owns(Bait b) {
+        return b == Bait.NESSUNA || inventory.hasBait(b.getIndex());
+    }
+
+    // ------------------------- Memento -------------------------
+
     public GameMemento createMemento() {
         StringBuilder sb = new StringBuilder();
         sb.append("zone=").append(zone.name());
         sb.append(";level=").append(level);
         sb.append(";rods=").append(joinFlags(inventory.getRods()));
         sb.append(";baits=").append(joinFlags(inventory.getBaits()));
+        sb.append(";equippedRod=").append(equippedRod.name());
+        sb.append(";equippedBait=").append(equippedBait.name());
         sb.append(";tutorialCompleted=").append(tutorialCompleted);
         sb.append(";fishdexOwned=").append(fishdexOwned);
         sb.append(";rocketAssembled=").append(rocketAssembled);
@@ -65,6 +113,8 @@ public class Game {
         fishdex.clearCaught();
         tutorialCompleted = true; // I vecchi salvataggi sono partite gia' avviate.
         fishdexOwned = true; // Per lo stesso motivo hanno gia' il Fishdex.
+        equippedRod = Rod.CANNA_BASE; // I vecchi salvataggi non hanno l'equipaggiamento.
+        equippedBait = Bait.NESSUNA;
         rocketAssembled = false; // Il finale invece non esisteva ancora.
 
         for (String field : m.getState().split(";")) {
@@ -76,6 +126,8 @@ public class Game {
                 case "level" -> level = Integer.parseInt(value);
                 case "tutorialCompleted" -> tutorialCompleted = Boolean.parseBoolean(value);
                 case "fishdexOwned" -> fishdexOwned = Boolean.parseBoolean(value);
+                case "equippedRod" -> equippedRod = Rod.valueOf(value);
+                case "equippedBait" -> equippedBait = Bait.valueOf(value);
                 case "rocketAssembled" -> rocketAssembled = Boolean.parseBoolean(value);
                 case "rods" -> rods = parseFlags(value);
                 case "baits" -> baits = parseFlags(value);
@@ -91,6 +143,9 @@ public class Game {
             }
         }
         inventory = new Inventory(rods, baits);
+        if (!owns(equippedRod)) equippedRod = Rod.CANNA_BASE;
+        if (!owns(equippedBait)) equippedBait = Bait.NESSUNA;
+        notifyListeners();
     }
 
     private static String joinFlags(List<Boolean> flags) {
@@ -115,7 +170,10 @@ public class Game {
     }
 
     public Zone getZone() { return zone; }
-    public void setZone(Zone zone) { this.zone = zone; }
+    public void setZone(Zone zone) {
+        this.zone = zone;
+        notifyListeners();
+    }
 
     public Fishdex getFishdex() { return fishdex; }
     public void setFishdex(Fishdex fishdex) { this.fishdex = fishdex; }

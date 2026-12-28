@@ -24,6 +24,7 @@ import menu.Button;
 import menu.PauseKeys;
 import menu.PauseMenu;
 import fishdex.FishdexView;
+import hud.HudView;
 import partita.Zone;
 import travel.TravelMap;
 
@@ -47,6 +48,7 @@ public final class FishingPanel extends JPanel {
     private final Timer timer = new Timer(16, e -> onFrame());
     private final BufferedImage canvas = new BufferedImage(WIDTH_PX, HEIGHT_PX, BufferedImage.TYPE_INT_RGB);
     private Zone zone;
+    private final HudView hud;
     private boolean pressed;
     private TravelMap map;
     private Zone hoveredZone;
@@ -93,6 +95,7 @@ public final class FishingPanel extends JPanel {
         scene = new FishingScene();
         minigame = facade.openMinigame(clock, notifier, seaEvents);
         zone = facade.getCurrentGame().getZone();
+        hud = facade.openHud();
         setPreferredSize(new Dimension(1280, 720));
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         MouseAdapter mouse = new MouseAdapter() {
@@ -103,7 +106,7 @@ public final class FishingPanel extends JPanel {
                 if (map == null) {
                     boolean overBoat = !facade.isPaused() && FishingScene.onMooredBoat(x, y);
                     boolean clickable = overBoat || FishingScene.BASE_PAUSE.contains(x, y)
-                            || onVenny(x, y)
+                            || onVenny(x, y) || onEquipment(x, y)
                             || (!facade.isPaused() && facade.hasFishdex() && FishingScene.BASE_DEX.contains(x, y));
                     setCursor(Cursor.getPredefinedCursor(clickable ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                     if (boatHovered != overBoat) {
@@ -140,6 +143,8 @@ public final class FishingPanel extends JPanel {
                     clickMap(x, y);
                 } else if (isFishdexOpen()) {
                     clickFishdex(x, y);
+                } else if (clickEquipment(x, y)) {
+                    repaint();
                 } else if (zone == Zone.PALAFITTA) {
                     clickBase(x, y);
                 } else if (facade.hasFishdex() && FishingScene.FISHDEX_BUTTON.contains(x, y)) {
@@ -270,6 +275,25 @@ public final class FishingPanel extends JPanel {
     }
 
     public Button getVennyButton() { return vennyButton; }
+
+    /** Una targhetta dell'HUD risponde solo se c'e' un'altra canna o esca da equipaggiare. */
+    private boolean onEquipment(int x, int y) {
+        return !facade.isPaused()
+                && ((FishingScene.HUD_ROD.contains(x, y) && facade.canChangeRod())
+                || (FishingScene.HUD_BAIT.contains(x, y) && facade.canChangeBait()));
+    }
+
+    /** @return true se il clic e' stato usato per cambiare canna o esca. */
+    private boolean clickEquipment(int x, int y) {
+        if (!onEquipment(x, y)) return false;
+        try {
+            if (FishingScene.HUD_ROD.contains(x, y)) facade.equipRod(facade.nextRod());
+            else facade.equipBait(facade.nextBait());
+        } catch (UncheckedIOException error) {
+            System.err.println(error.getMessage()); // resta equipaggiato quello di prima
+        }
+        return true;
+    }
 
     private void toggleFishdex() {
         if (map != null || (zone == Zone.PALAFITTA && facade.isPaused() && !isFishdexOpen())) return;
@@ -405,6 +429,7 @@ public final class FishingPanel extends JPanel {
         } else if (zone == Zone.PALAFITTA) {
             scene.drawBase(g, pierFrame, facade.hasFishdex(), facade.isPaused(), boatHovered,
                     facade.canStartEnding());
+            if (!facade.isPaused()) drawEquipment(g);
         } else {
             drawFishing(g);
         }
@@ -417,6 +442,10 @@ public final class FishingPanel extends JPanel {
         output.dispose();
     }
 
+    private void drawEquipment(Graphics2D g) {
+        if (hud.isVisible()) scene.drawEquipment(g, hud, facade.canChangeRod(), facade.canChangeBait());
+    }
+
     private void drawFishing(Graphics2D g) {
         long now = minigame.nowMs();
         scene.drawSea(g, now);
@@ -425,7 +454,8 @@ public final class FishingPanel extends JPanel {
         FishingResult result = minigame.result().orElse(null);
         scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
                 result, minigame.isStriking(), minigame.species());
-        scene.drawHud(g, zone, minigame, result, notifier.getLastMessage(), notifier.getBaitMessage(),
+        drawEquipment(g);
+        scene.drawHud(g, minigame, result, notifier.getLastMessage(), notifier.getBaitMessage(),
                 saveFailed, facade.hasFishdex());
         if (showPracticeZones()) {
             scene.drawPracticeZones(g, practiceZones, zone, facade.getCurrentGame().getFishdex());

@@ -7,8 +7,8 @@ import java.util.List;
 /** Inventario: per ogni canna ed esca indica se il giocatore la possiede. */
 public class Inventory {
 
-    public static final int NUM_RODS = 5;
-    public static final int NUM_BAITS = 5;
+    public static final int NUM_RODS = 4;
+    public static final int NUM_BAITS = 4;
     /** Indice della canna base posseduta a inizio partita. */
     public static final int STARTER_ROD = 0;
 
@@ -25,13 +25,13 @@ public class Inventory {
         this.baits = filled(baits, NUM_BAITS);
     }
 
-    /** Un salvataggio incompleto non deve lasciare posizioni mancanti. */
+    /** I salvataggi precedenti possono avere piu' o meno posizioni: si riportano al numero attuale. */
     private static List<Boolean> filled(List<Boolean> flags, int size) {
         List<Boolean> all = new ArrayList<>(flags);
         while (all.size() < size) {
             all.add(Boolean.FALSE);
         }
-        return all;
+        return new ArrayList<>(all.subList(0, size));
     }
 
     public boolean hasRod(int index) {

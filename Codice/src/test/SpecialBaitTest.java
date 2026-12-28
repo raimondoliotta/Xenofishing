@@ -90,7 +90,7 @@ public class SpecialBaitTest extends TestCase {
     public void testBaitIsSavedOnContinue() {
         catchAllButLast();
         catchLast();
-        assertTrue(storage.read().getState().contains("baits=1,0,0,0,0"));
+        assertTrue(storage.read().getState().contains("baits=1,0,0,0"));
         facade.continueGame();
         assertTrue(hasBait(ZONE));
     }

@@ -23,8 +23,10 @@ import fishing.NewSpeciesNotifier;
 import fishing.SeaEventGenerator;
 import fishing.SpecialBaitListener;
 import fishing.ZoneDifficulty;
+import hud.HudView;
 import intro.Intro;
 import partita.Bait;
+import partita.Rod;
 import partita.SpeciesCatalog;
 import partita.Zone;
 import intro.IntroListener;
@@ -131,6 +133,73 @@ public final class GameFacade {
         return currentGame != null && currentGame.hasFishdex();
     }
 
+    // ------------------------- HUD ed equipaggiamento (US-19) -------------------------
+
+    /** Crea l'HUD della partita corrente: da qui in poi si aggiorna da solo. */
+    public HudView openHud() {
+        HudView hud = new HudView();
+        currentGame.subscribe(hud);
+        hud.show();
+        return hud;
+    }
+
+    /** Cambia la zona corrente; i permessi li controlla chi viaggia (vedi tryTravel). */
+    public void changeZone(Zone z) {
+        currentGame.setZone(z);
+    }
+
+    /** Equipaggia una canna posseduta e salva. */
+    public void equipRod(Rod r) {
+        Rod before = currentGame.getEquippedRod();
+        currentGame.equipRod(r);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.equipRod(before);
+            throw failure;
+        }
+    }
+
+    /** Equipaggia un'esca posseduta (o Bait.NESSUNA) e salva. */
+    public void equipBait(Bait b) {
+        Bait before = currentGame.getEquippedBait();
+        currentGame.equipBait(b);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.equipBait(before);
+            throw failure;
+        }
+    }
+
+    /** @return la canna posseduta che segue quella equipaggiata; la stessa se e' l'unica. */
+    public Rod nextRod() {
+        Rod[] all = Rod.values();
+        int i = currentGame.getEquippedRod().ordinal();
+        do {
+            i = (i + 1) % all.length;
+        } while (all[i] != currentGame.getEquippedRod() && !currentGame.owns(all[i]));
+        return all[i];
+    }
+
+    /** @return l'esca che segue quella equipaggiata, compresa NESSUNA. */
+    public Bait nextBait() {
+        Bait[] all = Bait.values();
+        int i = currentGame.getEquippedBait().ordinal();
+        do {
+            i = (i + 1) % all.length;
+        } while (all[i] != currentGame.getEquippedBait() && !currentGame.owns(all[i]));
+        return all[i];
+    }
+
+    public boolean canChangeRod() {
+        return nextRod() != currentGame.getEquippedRod();
+    }
+
+    public boolean canChangeBait() {
+        return nextBait() != currentGame.getEquippedBait();
+    }
+
     /** @return true se alla Palafitta si puo' parlare con Venny del razzo: serve il Fishdex completo. */
     public boolean canStartEnding() {
         return hasFishdex() && currentGame.getZone() == Zone.PALAFITTA
@@ -229,7 +298,7 @@ public final class GameFacade {
         activeMap = null;
         dockedFrom = null;
         basePaused = false;
-        currentGame.setZone(zone);
+        changeZone(zone);
         activeSession = session;
         fishing = null;
         return session;
@@ -295,7 +364,7 @@ public final class GameFacade {
         activeSession = null;
         fishing = null;
         basePaused = false;
-        currentGame.setZone(Zone.PALAFITTA);
+        changeZone(Zone.PALAFITTA);
         return true;
     }
 

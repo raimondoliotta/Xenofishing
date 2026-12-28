@@ -17,6 +17,7 @@ import java.util.Optional;
 import travel.TravelMap;
 import travel.ZoneStop;
 import fishdex.FishdexView;
+import hud.HudView;
 import partita.Fishdex;
 import partita.SpeciesEntry;
 import partita.Zone;
@@ -38,6 +39,9 @@ final class FishingScene {
     private static final int FLOAT_Y = 163;
     static final Rectangle MAP_BUTTON = new Rectangle(303, 9, 80, 21);
     static final Rectangle FISHDEX_BUTTON = new Rectangle(383, 35, 87, 21);
+    /** Targhette fisse dell'HUD (US-19), sotto lo spazio degli eventi del mare. */
+    static final Rectangle HUD_ROD = new Rectangle(10, 59, 142, 19);
+    static final Rectangle HUD_BAIT = new Rectangle(155, 59, 142, 19);
     static final Rectangle CLOSE_FISHDEX = new Rectangle(165, 230, 150, 22);
     private static final int FISHDEX_ROWS = 8;
     private static final Color CARD_EDGE = new Color(65, 103, 133);
@@ -232,8 +236,8 @@ final class FishingScene {
             g.setColor(boatHovered ? GREEN : GOLD);
             g.fillPolygon(new int[]{415, 427, 421}, new int[]{185, 185, 193}, 3);
             if (endingReady) {
-                plaque(g, 90, 70, 122, 18);
-                text(g, "ASSEMBLA IL RAZZO", 151, 82, Pier.KEY, GREEN);
+                plaque(g, 90, 84, 122, 18);
+                text(g, "ASSEMBLA IL RAZZO", 151, 96, Pier.KEY, GREEN);
             }
         }
         if (hasDex) {
@@ -599,12 +603,23 @@ final class FishingScene {
         g.fillRect(-8, -6, 3, 3);
     }
 
-    void drawHud(Graphics2D g, Zone zone, FishingMinigame game, FishingResult result,
-                 String newSpecies, String specialBait, boolean saveFailed, boolean fishdexOwned) {
-        String name = zone.getDisplayName().toUpperCase(Locale.ROOT);
+    /** Zona, canna ed esca (US-19): stessa posizione in mare e alla Palafitta. In verde cio' che si puo' cambiare. */
+    void drawEquipment(Graphics2D g, HudView hud, boolean canChangeRod, boolean canChangeBait) {
+        String name = hud.getZoneLabel().toUpperCase(Locale.ROOT);
         int width = g.getFontMetrics(SMALL).stringWidth(name) + 22;
         plaque(g, 10, 9, width, 21);
         text(g, name, 10 + width / 2, 23, SMALL, GOLD);
+        equipment(g, HUD_ROD, hud.getRodLabel(), canChangeRod);
+        equipment(g, HUD_BAIT, hud.getBaitLabel(), canChangeBait);
+    }
+
+    private static void equipment(Graphics2D g, Rectangle r, String label, boolean changeable) {
+        plaque(g, r.x, r.y, r.width, r.height);
+        text(g, label.toUpperCase(Locale.ROOT), r.x + r.width / 2, r.y + 13, SMALL, changeable ? GREEN : CREAM);
+    }
+
+    void drawHud(Graphics2D g, FishingMinigame game, FishingResult result,
+                 String newSpecies, String specialBait, boolean saveFailed, boolean fishdexOwned) {
         plaque(g, MAP_BUTTON.x, MAP_BUTTON.y, MAP_BUTTON.width, MAP_BUTTON.height);
         text(g, "M  MAPPA", 343, 23, SMALL, CREAM);
         Rectangle pause = FishingPanel.PAUSE_BUTTON;
