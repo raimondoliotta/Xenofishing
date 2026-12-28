@@ -1,300 +1,123 @@
-@startuml US-18
+@startuml US-18-viaggio-rapido
+!pragma layout smetana
+title XenoFishing - US-18 · Viaggio rapido tra zone sbloccate
 
-title XenoFishing - Menu di pausa con tasti fissi (US-18)
+' Proposta di design. Nel backlog su main ed729f2 questa descrizione e' US-16.
+' Il diagramma US-18 del menu di pausa rimane invariato.
 
-' ---------------- Observer ----------------
-package "Menu di pausa (Observer)" {
-  class PauseMenu {
-    + {static} PAUSE_LABEL : String = "Pausa"
-    + {static} FISHDEX_LABEL : String = "Fishdex"
-    + {static} MAIN_MENU_LABEL : String = "Menu principale"
-    - pauseButton : Button
-    - continueButton : Button
-    - fishdexButton : Button
-    - keybindingsButton : Button
-    - mainMenuButton : Button
-    - exitButton : Button
-    - menu : MainMenu
-    - open : boolean
-    - keyHeld : boolean
-    + PauseMenu()
-    + PauseMenu(menu : MainMenu)
-    + open() : void
-    + close() : void
-    + goToMainMenu() : void
-    + openFishdex() : void
-    + isOpen() : boolean
-    + keyPressed() : void
-    + keyReleased() : void
-    + getPauseButton() : Button
-    + getContinueButton() : Button
-    + getFishdexButton() : Button
-    + getKeybindingsButton() : Button
-    + getMainMenuButton() : Button
-    + getExitButton() : Button
-  }
-
-  class Button <<Publisher>> {
-    - label : String
-    - listener : ButtonListener
-    - enabled : boolean
-    + subscribe(l : ButtonListener) : void
-    + click() : void
-    - notifyListener() : void
-    + getLabel() : String
-  }
-
-  interface ButtonListener <<Subscriber>> {
-    + update(source : Button) : void
-  }
-
-  class PauseListener {
-    - pauseMenu : PauseMenu
-    + update(source : Button) : void
-  }
-
-  class ResumeListener {
-    - pauseMenu : PauseMenu
-    + update(source : Button) : void
-  }
-
-  class BackToMenuListener {
-    - pauseMenu : PauseMenu
-    + update(source : Button) : void
-  }
-
-  class FishdexListener {
-    - pauseMenu : PauseMenu
-    + update(source : Button) : void
-  }
-
-  class KeybindingsListener <<riuso US-03>> {
-    - menu : MainMenu
-    + update(source : Button) : void
-  }
-
-  class ExitListener <<riuso US-01>> {
-    - menu : MainMenu
-    + update(source : Button) : void
-  }
-}
-
-' ---------------- Schermate e tasti fissi (Swing) ----------------
-package "Schermate e tasti fissi (Swing)" {
-  class MainMenu {
-    - pauseMenu : PauseMenu
-    - menuPanel : JPanel
-    - pausePanel : JPanel
-    - fishingPanel : FishingPanel
-    + getPauseMenu() : PauseMenu
-    + showFishing() : void
-    + showPauseMenu() : void
-    + hidePauseMenu() : void
-    + showMainMenu() : void
-    + showFishdex() : void
-    + showKeybindings() : void
-    + showExitConfirm() : boolean
-  }
-
+package "Mappa di pesca (Swing)" {
   class FishingPanel <<View>> {
-    ~ {static} PAUSE_BUTTON : Rectangle
-    - pauseMenu : PauseMenu
-    - fishdex : FishdexView
-    + FishingPanel(facade : GameFacade, pauseMenu : PauseMenu)
-    + onFocusLost() : void
-    + openFishdex() : void
-    - togglePause() : void
-    - toggleFishdex() : void
+    - map : TravelMap
+    - minigame : FishingMinigame
+    - toggleMap() : void
+    - clickMap(x : int, y : int) : void
   }
-
-  class PauseKeys <<final>> {
-    + {static} PRESS : String = "pause"
-    + {static} RELEASE : String = "pauseUp"
-    + {static} bind(target : JComponent, press : Runnable, release : Runnable) : void
-  }
-
-  class Keybindings <<final>> {
-    + {static} getAll() : Map<String, String>
+  class FishingScene {
+    ~ drawMap(g : Graphics2D, map : TravelMap) : void
+    ~ zoneAt(x : int, y : int) : Optional<Zone>
   }
 }
 
-' ---------------- Facade + Singleton ----------------
-package "Facade (Singleton)" {
+package "Viaggio rapido (Facade)" {
   class GameFacade <<Singleton>> {
-    + {static} getInstance() : GameFacade
-    + {static} resetInstance() : void
-    + pauseGame() : void
-    + resumeGame() : void
-    + isPaused() : boolean
-    + exitGame() : void
-    + hasExistingSave() : boolean
-    + continueGame() : Game
+    - access : ZoneAccess
+    - activeMap : TravelMap [0..1]
+    + openTravelMap() : TravelMap
+    + tryTravel(target : Zone, clock, notifier, events) : Optional<FishingMinigame>
+    + closeTravelMap() : void
+    + openMinigame(zone, clock, notifier, events) : FishingMinigame
+  }
+}
+
+package "Tappe" {
+  class TravelMap <<record>> {
+    + current : Zone
+    + wasPaused : boolean
+    + canTravel : boolean
+    + stops : List<ZoneStop>
+  }
+  class ZoneStop <<record>> {
+    + zone : Zone
+    + unlocked : boolean
+    + missingCount : OptionalInt
+  }
+}
+
+package "Accesso alle zone (Strategy)" {
+  interface ZoneAccess <<Strategy>> {
+    + isUnlocked(game : Game, zone : Zone) : boolean
+  }
+  class CampaignZoneAccess <<ConcreteStrategy>> {
+    + isUnlocked(game : Game, zone : Zone) : boolean
+  }
+  class PracticeZoneAccess <<ConcreteStrategy>> {
+    + isUnlocked(game : Game, zone : Zone) : boolean
+  }
+}
+
+package "Partita e Fishdex esistenti" {
+  class Game <<Originator>> {
+    + getZone() : Zone
+    + setZone(zone : Zone) : void
+    + getFishdex() : Fishdex
     + hasFishdex() : boolean
-    + openFishdex() : FishdexView
+    + getLevel() : int
+  }
+  class Fishdex <<Composite>> {
+    + getSection(zone : Zone) : ZoneSection
+  }
+  class ZoneSection <<Composite>> {
+    + getMissingSpecies() : List<SpeciesEntry>
   }
 }
 
-' ---------------- Fishdex (US-06, gia' esistente) ----------------
-package "Fishdex (US-06)" {
-  class FishdexView <<riuso US-06>> {
-    + open() : void
-    + close() : void
-    + isOpen() : boolean
-  }
-}
-
-' ---------------- Minigioco (State, gia' esistente) ----------------
-package "Minigioco di pesca (State)" {
-  class FishingMinigame <<Context>> {
-    - paused : boolean
-    - pauseStart : long
-    - totalPause : long
+package "Pesca" {
+  class FishingMinigame <<State Context>> {
+    + canCast() : boolean
+    + isPaused() : boolean
     + pause() : void
     + resume() : void
-    + isPaused() : boolean
+  }
+  class FishingSession <<Publisher>> {
+    + getZone() : Zone
+    + catchFish(species : String) : void
   }
 }
 
-' ---------------- Test (TDD) ----------------
-package "Test JUnit - Story #18" {
-  abstract class TestCase <<junit>> {
-    # setUp() : void
-    # tearDown() : void
-  }
+FishingPanel *-right- FishingScene
+FishingPanel -down-> GameFacade : apre, sceglie, chiude
+FishingScene ..> TravelMap : mostra
+GameFacade o-right- TravelMap
+TravelMap *-- "4" ZoneStop
+GameFacade --> ZoneAccess : verifica gli sblocchi
+ZoneAccess <|.. CampaignZoneAccess
+ZoneAccess <|.. PracticeZoneAccess
+GameFacade --> Game : usa
+Game *-- Fishdex
+Fishdex *-- "4" ZoneSection
+GameFacade --> FishingMinigame : gestisce
+FishingMinigame --> FishingSession
 
-  class PauseMenuTest <<TestCase>> {
-    - facade : GameFacade
-    - storage : MemoryStorage
-    - exitHandler : FakeExitHandler
-    - clock : FakeGameClock
-    - minigame : FishingMinigame
-    - pause : PauseMenu
-    # setUp() : void
-    # tearDown() : void
-    + testUsesExistingButtons()
-    + testStartsClosed()
-    + testPauseButtonOpensPauseScreen()
-    + testPauseButtonAgainCloses()
-    + testContinueResumesWhereLeft()
-    + testKeybindingsShowsSameList()
-    + testFishdexButtonGoesToFishdex()
-    + testFishdexButtonBeforeVennyDoesNothing()
-    + testMainMenuButtonGoesBackKeepingSave()
-    + testExitAsksConfirmAndExits()
-    + testExitRefusedKeepsMenuOpen()
-    + testExitDoesNotSave()
-    + testHeldKeyTogglesOnce()
-    + testReleaseAloneDoesNothing()
-    + testWithoutMainMenuOnlyPauseAndContinue()
-    + testKeybindingsListShowsPauseKeys()
+package "Test JUnit - US-18 (previsti)" {
+  class ZoneAccessTest <<TestCase>> {
+    + testCampaignUsesUnlocks()
+    + testPracticeIsIsolated()
   }
-
-  class PauseMenuPanelTest <<TestCase>> {
-    - clock : FakeGameClock
-    - panel : FishingPanel
-    - game : FishingMinigame
-    - pause : PauseMenu
-    # setUp() : void
-    # tearDown() : void
-    + testPAndEscAreFixedPauseKeys()
-    + testPauseKeyOpensPauseScreen()
-    + testHudButtonOpensPauseScreen()
-    + testPauseKeyIgnoredWhileMapOpen()
-    + testFocusLostOpensPauseScreen()
-    + testFishdexButtonOpensFishingFishdex()
-    + testPauseKeyIgnoredWhileFishdexOpen()
-    + testFocusLostKeepsFishdexOpen()
-    + testTimeFrozenWhilePaused()
+  class FastTravelTest <<TestCase>> {
+    + testReturnKeepsFishdex()
+    + testLockedZoneRejected()
+    + testOldSessionIgnored()
   }
-
-  class MemoryStorage <<Fake>>
-  class FakeExitHandler <<Fake>>
-  class FakeGameClock <<Fake>>
-
-  class PauseMenuTestSuite <<TestSuite>> {
-    + {static} suite() : Test
+  class TravelMapTest <<TestCase>> {
+    + testPauseBeforeMap()
+    + testActiveCastIsReadOnly()
+    + testClickDoesNotCast()
   }
+  ZoneAccessTest -[hidden]right- FastTravelTest
+  FastTravelTest -[hidden]right- TravelMapTest
 }
+TravelMapTest -[hidden]right- FishingPanel
+FastTravelTest -[hidden]down- ZoneAccess
 
-' ===================== RELAZIONI ===========================
-' Observer
-PauseMenu *-- "6" Button
-Button o-- ButtonListener : notifica
-ButtonListener <|.. PauseListener
-ButtonListener <|.. ResumeListener
-ButtonListener <|.. BackToMenuListener
-ButtonListener <|.. FishdexListener
-ButtonListener <|.. KeybindingsListener
-ButtonListener <|.. ExitListener
-PauseListener --> PauseMenu : open() / close()
-ResumeListener --> PauseMenu : close()
-BackToMenuListener --> PauseMenu : goToMainMenu()
-FishdexListener --> PauseMenu : openFishdex()
-KeybindingsListener --> MainMenu : showKeybindings()
-ExitListener --> MainMenu : showExitConfirm()
-ExitListener --> GameFacade : exitGame()
-
-' Schermate e tasti fissi
-MainMenu *-- PauseMenu
-PauseMenu --> MainMenu : showPauseMenu()\nhidePauseMenu()\nshowMainMenu()\nshowFishdex()
-MainMenu ..> FishingPanel : <<creates>>
-MainMenu --> FishingPanel : openFishdex()
-MainMenu ..> PauseKeys : bind()
-MainMenu ..> Keybindings : getAll()
-FishingPanel --> PauseMenu : keyPressed()\ngetPauseButton().click()
-FishingPanel ..> PauseKeys : bind()
-
-' Facade / State / Fishdex
-PauseMenu --> GameFacade : pauseGame()\nresumeGame()\nhasFishdex()
-GameFacade --> FishingMinigame : pause() / resume()
-FishingPanel --> GameFacade : openFishdex()
-GameFacade ..> FishdexView : <<creates>>
-FishingPanel --> FishdexView : disegna / chiude
-
-' Test
-TestCase <|-- PauseMenuTest
-TestCase <|-- PauseMenuPanelTest
-PauseMenuTest ..> PauseMenu
-PauseMenuTest ..> MainMenu
-PauseMenuTest ..> GameFacade
-PauseMenuTest ..> MemoryStorage
-PauseMenuTest ..> FakeExitHandler
-PauseMenuTest ..> FakeGameClock
-PauseMenuPanelTest ..> FishingPanel
-PauseMenuPanelTest ..> PauseMenu
-PauseMenuPanelTest ..> PauseKeys
-PauseMenuPanelTest ..> FakeGameClock
-PauseMenuTestSuite o-- PauseMenuTest
-PauseMenuTestSuite o-- PauseMenuPanelTest
-
-note top of PauseMenuTestSuite
-  Criteri di accettazione story #18 (menu di pausa):
-  - P ed Esc (tasti fissi) aprono e chiudono la pausa;
-    anche la targhetta "P PAUSA", sempre in alto a destra
-  - tenendo premuto il tasto la pausa si apre una volta sola
-  - in pausa la pesca e' ferma; CONTINUE riprende da dove era
-  - Comandi mostra lo stesso elenco del menu principale,
-    con il bottone nello stesso angolo in basso a destra
-  - Menu principale torna al menu iniziale, il salvataggio resta
-  - EXIT chiede conferma e chiude senza sovrascrivere il salvataggio
-  - se la finestra perde il focus la pausa si apre da sola
-  - Fishdex chiude la pausa e apre il Fishdex della pesca, lo stesso del tasto F;
-    chiudendolo si torna a pescare. Prima che Capitan Venny lo consegni non fa nulla
-  - con il Fishdex aperto P, Esc e la targhetta della pausa non fanno nulla,
-    e perdere il focus non lo copre con la pausa
-end note
-
-legend bottom
-  <b>Note</b>
-  - Schermata di pausa provvisoria: sfondo nero, CONTINUE ed EXIT grandi la meta' di quelli
-    del menu principale (216x60), i bottoni di testo "Fishdex" e "Menu principale" (100x20)
-    e la tastiera nello stesso angolo. La grafica definitiva arrivera' dopo.
-  - Il menu di pausa realizza anche la US-05 (pausa in qualsiasi momento): la pausa vera
-    resta in FishingMinigame e passa dalla GameFacade.
-  - Fishdex: e' quello della US-06 (FishdexView, disegnato dal pannello di pesca), che ha
-    gia' il suo tasto fisso F e la targhetta fissa "F FISHDEX" nell'HUD.
-  - (da fare) L'inventario della US-18 seguira' lo stesso schema.
-  - PauseMenu() senza MainMenu (SoloPesca, test della pesca): funzionano solo Pausa e Continua.
-endlegend
 
 @enduml
