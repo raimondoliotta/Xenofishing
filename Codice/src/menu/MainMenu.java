@@ -28,6 +28,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 
 import facade.GameFacade;
+import finale.Ending;
+import finale.EndingPanel;
 import finestra.Finestra;
 import fishing.FishingPanel;
 import intro.Intro;
@@ -141,7 +143,16 @@ public class MainMenu {
     public void showFishing() {
         if (frame == null) return;
         fishingPanel = new FishingPanel(GameFacade.getInstance(), pauseMenu);
+        fishingPanel.getVennyButton().subscribe(new VennyListener(this));
         frame.mostra(fishingPanel);
+    }
+
+    /** Mostra il finale al posto della Palafitta (US-17). Senza finestra non fa nulla. */
+    public void showEnding(Ending ending) {
+        if (frame == null) {
+            return;
+        }
+        frame.mostra(new EndingPanel(ending));
     }
 
     /**

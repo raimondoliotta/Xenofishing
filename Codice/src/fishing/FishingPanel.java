@@ -20,6 +20,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import facade.GameFacade;
+import menu.Button;
 import menu.PauseKeys;
 import menu.PauseMenu;
 import fishdex.FishdexView;
@@ -35,6 +36,8 @@ public final class FishingPanel extends JPanel {
 
     private final GameFacade facade;
     private final PauseMenu pauseMenu;
+    /** Capitan Venny alla Palafitta: chi mostra il finale si iscrive qui (US-17). */
+    private final Button vennyButton = new Button("Capitan Venny");
     private FishingMinigame minigame;
     private final GameClock clock;
     private final SeaEventGenerator events;
@@ -100,6 +103,7 @@ public final class FishingPanel extends JPanel {
                 if (map == null) {
                     boolean overBoat = !facade.isPaused() && FishingScene.onMooredBoat(x, y);
                     boolean clickable = overBoat || FishingScene.BASE_PAUSE.contains(x, y)
+                            || onVenny(x, y)
                             || (!facade.isPaused() && facade.hasFishdex() && FishingScene.BASE_DEX.contains(x, y));
                     setCursor(Cursor.getPredefinedCursor(clickable ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                     if (boatHovered != overBoat) {
@@ -256,8 +260,16 @@ public final class FishingPanel extends JPanel {
         } else if (!facade.isPaused()) {
             if (FishingScene.onMooredBoat(x, y)) toggleMap();
             else if (facade.hasFishdex() && FishingScene.BASE_DEX.contains(x, y)) toggleFishdex();
+            else if (onVenny(x, y)) vennyButton.click();
         }
     }
+
+    /** Venny risponde solo quando il razzo si puo' assemblare. */
+    private boolean onVenny(int x, int y) {
+        return !facade.isPaused() && facade.canStartEnding() && FishingScene.VENNY.contains(x, y);
+    }
+
+    public Button getVennyButton() { return vennyButton; }
 
     private void toggleFishdex() {
         if (map != null || (zone == Zone.PALAFITTA && facade.isPaused() && !isFishdexOpen())) return;
@@ -391,7 +403,8 @@ public final class FishingPanel extends JPanel {
         if (isFishdexOpen()) {
             scene.drawFishdex(g, fishdex);
         } else if (zone == Zone.PALAFITTA) {
-            scene.drawBase(g, pierFrame, facade.hasFishdex(), facade.isPaused(), boatHovered);
+            scene.drawBase(g, pierFrame, facade.hasFishdex(), facade.isPaused(), boatHovered,
+                    facade.canStartEnding());
         } else {
             drawFishing(g);
         }

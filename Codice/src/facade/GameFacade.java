@@ -7,9 +7,13 @@ import builder.NewGameDirector;
 import builder.StarterGameBuilder;
 import chiusura.ExitHandler;
 import chiusura.SystemExitHandler;
+import dialogo.AssembleRocketListener;
 import dialogo.DialogueListener;
 import dialogo.GiveFishdexListener;
 import dialogo.VennyDialogue;
+import finale.Ending;
+import finale.EndingListener;
+import finale.StoryEnding;
 import fishdex.FishdexView;
 import fishing.FishdexRegistrationListener;
 import fishing.FishingMinigame;
@@ -125,6 +129,40 @@ public final class GameFacade {
 
     public boolean hasFishdex() {
         return currentGame != null && currentGame.hasFishdex();
+    }
+
+    /** @return true se alla Palafitta si puo' parlare con Venny del razzo: serve il Fishdex completo. */
+    public boolean canStartEnding() {
+        return hasFishdex() && currentGame.getZone() == Zone.PALAFITTA
+                && currentGame.getFishdex().isComplete();
+    }
+
+    /**
+     * Crea il finale e iscrive chi va avvisato quando termina (US-17).
+     * Se il razzo e' gia' stato assemblato riprende dalla partenza.
+     *
+     * @return il finale, oppure null se non si puo' ancora avviare
+     */
+    public Ending startEnding(EndingListener l) {
+        if (!canStartEnding()) return null;
+        VennyDialogue dialogue = new VennyDialogue(
+                currentGame.isRocketAssembled() ? List.of() : StoryEnding.battuteVenny());
+        dialogue.subscribe(new AssembleRocketListener());
+        Ending ending = StoryEnding.create(dialogue);
+        ending.subscribe(l);
+        return ending;
+    }
+
+    /** Assembla il razzo e salva; senza le condizioni del finale non fa nulla. */
+    public void assembleRocket() {
+        if (!canStartEnding() || currentGame.isRocketAssembled()) return;
+        currentGame.setRocketAssembled(true);
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.setRocketAssembled(false);
+            throw failure;
+        }
     }
 
     /** Apre il Fishdex sulla zona corrente; null se Capitan Venny non l'ha ancora consegnato. */

@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Partita in corso. E' il Product del Builder e l'Originator del Memento.
  * Lo stato viene serializzato come stringa nel formato:
- * zone=PALAFITTA;level=0;rods=1,0,0,0,0;baits=0,0,0,0,0;tutorialCompleted=false;fishdexOwned=false;fishdex=nome:1|altro:0
+ * zone=PALAFITTA;level=0;rods=1,0,0,0,0;baits=0,0,0,0,0;tutorialCompleted=false;fishdexOwned=false;rocketAssembled=false;fishdex=nome:1|altro:0
  * La zona di ogni specie non viene salvata: fa parte del catalogo costruito dal Director.
  */
 public class Game {
@@ -18,6 +18,7 @@ public class Game {
     private int level;
     private boolean tutorialCompleted;
     private boolean fishdexOwned;
+    private boolean rocketAssembled;
 
     public boolean isTutorialCompleted() { return tutorialCompleted; }
     public void setTutorialCompleted(boolean value) { tutorialCompleted = value; }
@@ -25,6 +26,10 @@ public class Game {
     /** @return true se Capitan Venny ha gia' consegnato il Fishdex. */
     public boolean hasFishdex() { return fishdexOwned; }
     public void setFishdexOwned(boolean b) { fishdexOwned = b; }
+
+    /** @return true se il razzo e' gia' stato assemblato con Capitan Venny. */
+    public boolean isRocketAssembled() { return rocketAssembled; }
+    public void setRocketAssembled(boolean b) { rocketAssembled = b; }
 
     public Game() {
         this.zone = Zone.PALAFITTA;
@@ -41,6 +46,7 @@ public class Game {
         sb.append(";baits=").append(joinFlags(inventory.getBaits()));
         sb.append(";tutorialCompleted=").append(tutorialCompleted);
         sb.append(";fishdexOwned=").append(fishdexOwned);
+        sb.append(";rocketAssembled=").append(rocketAssembled);
         sb.append(";fishdex=");
         boolean first = true;
         for (Map.Entry<String, Boolean> e : fishdex.getCaught().entrySet()) {
@@ -59,6 +65,7 @@ public class Game {
         fishdex.clearCaught();
         tutorialCompleted = true; // I vecchi salvataggi sono partite gia' avviate.
         fishdexOwned = true; // Per lo stesso motivo hanno gia' il Fishdex.
+        rocketAssembled = false; // Il finale invece non esisteva ancora.
 
         for (String field : m.getState().split(";")) {
             String[] kv = field.split("=", 2);
@@ -69,6 +76,7 @@ public class Game {
                 case "level" -> level = Integer.parseInt(value);
                 case "tutorialCompleted" -> tutorialCompleted = Boolean.parseBoolean(value);
                 case "fishdexOwned" -> fishdexOwned = Boolean.parseBoolean(value);
+                case "rocketAssembled" -> rocketAssembled = Boolean.parseBoolean(value);
                 case "rods" -> rods = parseFlags(value);
                 case "baits" -> baits = parseFlags(value);
                 case "fishdex" -> {

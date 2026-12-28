@@ -65,6 +65,8 @@ final class FishingScene {
     private static final Point COMPASS = new Point(237, 136);
     private static final Rectangle BASE_LABEL = new Rectangle(207, 172, 60, 18);
     static final Rectangle BASE_DEX = new Rectangle(342, 6, 69, 18);
+    /** Il banco di Capitan Venny alla Palafitta. */
+    static final Rectangle VENNY = new Rectangle(72, 98, 158, 124);
     static final Rectangle BASE_PAUSE = new Rectangle(415, 6, 58, 18);
 
     // Targhette dell'illustrazione e punti della rotta, sulla stessa griglia dei clic.
@@ -211,7 +213,8 @@ final class FishingScene {
         return DOCKED_BOAT.contains(x, y) || (x >= 413 && x <= 430 && y >= 180 && y <= 196);
     }
 
-    void drawBase(Graphics2D g, long frame, boolean hasDex, boolean paused, boolean boatHovered) {
+    void drawBase(Graphics2D g, long frame, boolean hasDex, boolean paused, boolean boatHovered,
+                  boolean endingReady) {
         g.drawImage(Pier.BAY[Math.floorMod(frame, Pier.BAY.length)], 0, 0, null);
         g.drawImage(Pier.MARKET, 0, 0, null);
         if (paused) {
@@ -228,6 +231,10 @@ final class FishingScene {
             g.fillPolygon(new int[]{413, 429, 421}, new int[]{184, 184, 195}, 3);
             g.setColor(boatHovered ? GREEN : GOLD);
             g.fillPolygon(new int[]{415, 427, 421}, new int[]{185, 185, 193}, 3);
+            if (endingReady) {
+                plaque(g, 90, 70, 122, 18);
+                text(g, "ASSEMBLA IL RAZZO", 151, 82, Pier.KEY, GREEN);
+            }
         }
         if (hasDex) {
             plaque(g, BASE_DEX.x, BASE_DEX.y, BASE_DEX.width, BASE_DEX.height);

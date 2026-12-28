@@ -7,6 +7,8 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import facade.GameFacade;
+import finale.Ending;
+import finale.EndingPanel;
 import finestra.Finestra;
 import salvataggio.FileStorage;
 
@@ -27,7 +29,14 @@ public final class SoloPesca {
             panel.enablePracticeZones();
             Finestra frame = new Finestra("Xenofishing - Solo pesca");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.quandoPerdeIlFocus(panel::onFocusLost);
+            frame.quandoPerdeIlFocus(() -> {
+                if (frame.getSchermata() == panel) panel.onFocusLost();
+            });
+            // Senza menu principale, dopo il finale si torna alla Palafitta.
+            panel.getVennyButton().subscribe(button -> {
+                Ending ending = facade.startEnding(() -> frame.mostra(panel));
+                if (ending != null) frame.mostra(new EndingPanel(ending));
+            });
             frame.mostra(panel);
             frame.setVisible(true);
         });
