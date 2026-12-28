@@ -1,0 +1,263 @@
+@startuml US-17
+
+title XenoFishing - User Story 17: Assemblaggio del razzo e finale
+
+' ---------------- Interfaccia ----------------
+package "Interfaccia (Swing, Observer)" {
+  class FishingPanel <<View>> {
+    - vennyButton : Button
+    + getVennyButton() : Button
+    - clickBase(x : int, y : int) : void
+  }
+
+  class Button <<Publisher>> {
+    + subscribe(l : ButtonListener) : void
+    + click() : void
+  }
+
+  interface ButtonListener <<Subscriber>> {
+    + update(source : Button) : void
+  }
+
+  class VennyListener <<ConcreteSubscriber>> {
+    - menu : MainMenu
+    + update(source : Button) : void
+  }
+
+  class MainMenu {
+    + showEnding(e : Ending) : void
+    + showMainMenu() : void
+  }
+
+  class EndingPanel <<View>> {
+    - ending : Ending
+  }
+
+  class EndingFinishedListener <<ConcreteSubscriber>> {
+    - menu : MainMenu
+    + onEndingFinished() : void
+  }
+}
+
+' ---------------- Finale (State) ----------------
+package "Finale (State, Observer)" {
+  class Ending <<Context, Publisher>> {
+    - state : EndingState
+    - venny : VennyDialogue
+    - scenes : List<EndingScene>
+    - listeners : List<EndingListener>
+    + subscribe(l : EndingListener) : void
+    + pressEnter() : void
+    + current() : EndingScene
+    + isFinished() : boolean
+    ~ setState(s : EndingState) : void
+  }
+
+  interface EndingState <<State>> {
+    + enter(e : Ending) : void
+    + current(e : Ending) : EndingScene
+  }
+
+  abstract class SceneState {
+    - scenes : List<EndingScene>
+    - index : int
+    ~ next(e : Ending) : EndingState
+  }
+
+  class DialogoState <<ConcreteState>>
+  class AssemblaggioState <<ConcreteState>>
+  class PartenzaState <<ConcreteState>>
+  class TerraState <<ConcreteState>>
+  class ConclusoState <<ConcreteState>>
+
+  interface EndingListener <<Subscriber>> {
+    + onEndingFinished() : void
+  }
+
+  class StoryEnding <<Factory>> {
+    + {static} create(venny : VennyDialogue) : Ending
+    + {static} battuteVenny() : List<String>
+  }
+
+  class EndingScene <<record>> {
+    + setting : EndingSetting
+    + speaker : String
+    + text : String
+  }
+
+  enum EndingSetting {
+    PALAFITTA
+    RAZZO
+    SPAZIO
+    TERRA
+  }
+}
+
+' ---------------- Dialogo di Venny (US-06) ----------------
+package "Dialogo Venny (Observer)" {
+  class VennyDialogue <<Publisher>> {
+    + subscribe(l : DialogueListener) : void
+    + next() : void
+    + isFinished() : boolean
+  }
+
+  interface DialogueListener <<Subscriber>> {
+    + onDialogueEnd(d : VennyDialogue) : void
+  }
+
+  class AssembleRocketListener <<ConcreteSubscriber>> {
+    + onDialogueEnd(d : VennyDialogue) : void
+  }
+}
+
+' ---------------- Facade + Singleton (solo aggiunte US-17) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + canStartEnding() : boolean
+    + startEnding(l : EndingListener) : Ending
+    + assembleRocket() : void
+  }
+}
+
+' ---------------- Partita ----------------
+package "Partita (Memento, Composite)" {
+  class Game <<Originator>> {
+    - rocketAssembled : boolean
+    + isRocketAssembled() : boolean
+    + setRocketAssembled(b : boolean) : void
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+
+  class Fishdex <<Composite>> {
+    + isComplete() : boolean
+  }
+
+  class SaveManager <<Caretaker>> {
+    + save(m : GameMemento) : void
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #17" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class EndingTest <<TestCase>> {
+    - ending : Ending
+    # setUp() : void
+    + testStartsWithVennyDialogue()
+    + testPhasesFollowStoryOrder()
+    + testListenerNotifiedOnceAtEnd()
+    + testAssembledRocketStartsFromLaunch()
+    + testEveryPhaseNeedsAScene()
+  }
+
+  class EndingPanelTest <<TestCase>> {
+    + testVennyDoesNothingWithIncompleteFishdex()
+    + testVennyDoesNothingWhilePaused()
+    + testVennyStartsEndingAndEndReturnsToMenu()
+  }
+
+  class RocketFacadeTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : FailingStorage
+    # setUp() : void
+    # tearDown() : void
+    + testIncompleteFishdexCannotStartEnding()
+    + testEndingStartsOnlyAtPalafitta()
+    + testDialogueEndAssemblesRocket()
+    + testRocketIsSavedOnContinue()
+    + testOldSaveHasNoRocket()
+    + testFailedSaveDoesNotAssembleRocket()
+  }
+
+  class MemoryStorage <<Fake>>
+  class FailingStorage <<Fake>>
+
+  class EndingTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Interfaccia
+FishingPanel *-- Button : vennyButton
+Button o-- ButtonListener : notifica
+ButtonListener <|.. VennyListener
+VennyListener --> GameFacade : startEnding()
+VennyListener --> MainMenu : showEnding()
+MainMenu ..> EndingPanel : <<creates>>
+EndingPanel --> Ending : pressEnter()\ncurrent()
+EndingFinishedListener --> MainMenu : showMainMenu()
+
+' State
+Ending o-- EndingState : state
+EndingState <|.. DialogoState
+EndingState <|.. SceneState
+SceneState <|-- AssemblaggioState
+SceneState <|-- PartenzaState
+SceneState <|-- TerraState
+EndingState <|.. ConclusoState
+DialogoState .> AssemblaggioState : <<transitions>>
+AssemblaggioState .> PartenzaState : <<transitions>>
+PartenzaState .> TerraState : <<transitions>>
+TerraState .> ConclusoState : <<transitions>>
+Ending o-- "*" EndingScene
+EndingScene --> EndingSetting
+StoryEnding ..> Ending : <<creates>>
+
+' Observer
+Ending o-- EndingListener : notifica
+EndingListener <|.. EndingFinishedListener
+Ending --> VennyDialogue : next()
+VennyDialogue o-- DialogueListener : notifica
+DialogueListener <|.. AssembleRocketListener
+AssembleRocketListener --> GameFacade : assembleRocket()
+
+' Facade e partita
+GameFacade ..> StoryEnding : create()
+GameFacade ..> VennyDialogue : <<creates>>
+GameFacade --> Game : currentGame
+GameFacade --> SaveManager : save()
+Game *-- Fishdex
+
+' Test
+TestCase <|-- EndingTest
+TestCase <|-- RocketFacadeTest
+EndingTest ..> Ending
+RocketFacadeTest ..> GameFacade
+MemoryStorage <|-- FailingStorage
+RocketFacadeTest ..> FailingStorage
+EndingPanelTest ..> FishingPanel
+EndingPanelTest ..> EndingPanel
+TestCase <|-- EndingPanelTest
+EndingTestSuite o-- EndingPanelTest
+EndingTestSuite o-- EndingTest
+EndingTestSuite o-- RocketFacadeTest
+
+note top of EndingTestSuite
+  Criteri di accettazione story #17:
+  - con il Fishdex incompleto il razzo non si puo' assemblare
+  - con il Fishdex completo, alla Palafitta,
+    si puo' parlare con Capitan Venny
+  - alla fine del dialogo il razzo viene assemblato e salvato
+  - seguono la partenza e l'arrivo sulla Terra
+  - finito il finale si torna al menu principale
+end note
+
+legend bottom
+  <b>Note</b>
+  - canStartEnding(): Fishdex consegnato e completo, giocatore alla Palafitta.
+  - State: ogni fase decide cosa fare con Invio e quale fase viene dopo, come nell'intro.
+  - Memento: il salvataggio si estende con ";rocketAssembled=true".
+    Nei vecchi salvataggi il campo manca e vale false.
+  - Se il gioco viene chiuso dopo l'assemblaggio, parlando con Venny
+    il finale riprende da PartenzaState.
+  - EndingPanel disegna le scene con i personaggi gia' presenti in asset: non servono nuove immagini.
+  - In campagna il finale si raggiunge solo quando US-14 e US-15 sbloccano tutte le zone.
+endlegend
+
+@enduml

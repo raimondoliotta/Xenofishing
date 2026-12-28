@@ -1,0 +1,178 @@
+@startuml US-13
+
+title XenoFishing - User Story 13: Esca speciale del boss
+
+' ---------------- Observer (evento di cattura, US-10) ----------------
+package "Cattura (Observer)" {
+  class FishingSession <<Publisher>> {
+    - zone : Zone
+    - listeners : Set<CatchListener>
+    + subscribe(l : CatchListener) : void
+    + catchFish(species : String) : void
+    - notifyListeners(e : CatchEvent) : void
+  }
+
+  interface CatchListener <<Subscriber>> {
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class FishdexRegistrationListener <<ConcreteSubscriber>> {
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class SpecialBaitListener <<ConcreteSubscriber>> {
+    - facade : GameFacade
+    - notifier : NewSpeciesNotifier
+    + onCatch(e : CatchEvent) : void
+  }
+
+  class NewSpeciesNotifier {
+    - baitMessage : String
+    + showSpecialBait(b : Bait) : void
+    + getBaitMessage() : String
+    + clear() : void
+  }
+}
+
+' ---------------- Facade + Singleton (solo aggiunte US-13) ----------------
+package "Facade (Singleton)" {
+  class GameFacade <<Singleton>> {
+    + startFishing(z : Zone, n : NewSpeciesNotifier) : FishingSession
+    + giveSpecialBait(z : Zone) : boolean
+    + continueGame() : Game
+  }
+}
+
+' ---------------- Partita ----------------
+package "Partita (Memento, Composite)" {
+  class Game <<Originator>> {
+    + getFishdex() : Fishdex
+    + getInventory() : Inventory
+    + createMemento() : GameMemento
+    + restore(m : GameMemento) : void
+  }
+
+  class SaveManager <<Caretaker>> {
+    + save(m : GameMemento) : void
+  }
+
+  class Fishdex <<Composite>> {
+    + getSection(z : Zone) : ZoneSection
+  }
+
+  class ZoneSection <<Composite>> {
+    + isComplete() : boolean
+  }
+
+  class Inventory {
+    - baits : List<Boolean>
+    + hasBait(index : int) : boolean
+    + setBait(index : int, owned : boolean) : void
+  }
+
+  enum Bait {
+    NESSUNA
+    ESCA_NEBBIE
+    ESCA_COBALTO
+    ESCA_FLUORESCENTE
+    ESCA_ABISSALE
+    + {static} forZone(z : Zone) : Bait
+    + getIndex() : int
+    + getDisplayName() : String
+  }
+}
+
+' ---------------- Test (scritti PRIMA) ----------------
+package "Test JUnit - Story #13" {
+  abstract class TestCase <<junit>> {
+    # setUp() : void
+    # tearDown() : void
+  }
+
+  class BaitTest <<TestCase>> {
+    + testEveryFishingZoneHasItsBait()
+    + testPalafittaHasNoBait()
+  }
+
+  class SpecialBaitTest <<TestCase>> {
+    - facade : GameFacade
+    - storage : FailingStorage
+    - notifier : NewSpeciesNotifier
+    # setUp() : void
+    # tearDown() : void
+    + testIncompleteZoneGivesNoBait()
+    + testLastSpeciesGivesZoneBait()
+    + testOtherZonesBaitsAreNotGiven()
+    + testBaitIsGivenOnlyOnce()
+    + testMessageAppearsWhenBaitIsReceived()
+    + testBaitIsSavedOnContinue()
+    + testOldSaveWithCompleteZoneGetsBait()
+    + testFailedSaveDoesNotGiveBait()
+  }
+
+  class MemoryStorage <<Fake>>
+  class FailingStorage <<Fake>>
+
+  class SpecialBaitTestSuite <<TestSuite>> {
+    + {static} suite() : Test
+  }
+}
+
+' ===================== RELAZIONI ===========================
+' Observer
+FishingSession o-- "*" CatchListener : notifica
+CatchListener <|.. FishdexRegistrationListener
+CatchListener <|.. SpecialBaitListener
+FishdexRegistrationListener --> GameFacade : 1. registerCatch()
+SpecialBaitListener --> GameFacade : 2. giveSpecialBait()
+SpecialBaitListener --> NewSpeciesNotifier : showSpecialBait()\nse esca ricevuta
+
+' Facade e partita
+GameFacade ..> FishingSession : <<creates>>
+GameFacade --> Game : currentGame
+GameFacade --> SaveManager : save()
+GameFacade ..> Bait : forZone()
+Game *-- Fishdex
+Game *-- Inventory
+Fishdex *-- "4" ZoneSection
+Inventory ..> Bait : getIndex()
+
+' Test
+TestCase <|-- BaitTest
+TestCase <|-- SpecialBaitTest
+BaitTest ..> Bait
+SpecialBaitTest ..> GameFacade
+MemoryStorage <|-- FailingStorage
+SpecialBaitTest ..> FailingStorage
+SpecialBaitTestSuite o-- BaitTest
+SpecialBaitTestSuite o-- SpecialBaitTest
+
+note bottom of Bait
+  Stesso enum previsto dalla US-19.
+  Un'esca per ogni zona di pesca.
+end note
+
+note top of SpecialBaitTestSuite
+  Criteri di accettazione story #13:
+  - con specie ancora mancanti non si riceve l'esca
+  - pescata l'ultima specie della zona si riceve
+    l'esca speciale di quella zona
+  - un messaggio a schermo avvisa il giocatore
+  - ogni esca viene consegnata una volta sola
+  - l'esca viene salvata e resta dopo "Continua"
+  - un vecchio salvataggio con la zona gia' completa
+    riceve l'esca con "Continua"
+end note
+
+legend bottom
+  <b>Note</b>
+  - Observer: FishingSession non conosce le esche. SpecialBaitListener si aggiunge
+    alla cattura della US-10 e viene avvisato dopo la registrazione nel Fishdex.
+  - giveSpecialBait() consegna l'esca solo se la zona e' completa e l'esca manca.
+    Se il salvataggio fallisce l'esca non viene assegnata.
+  - Le esche sono gia' nel salvataggio (campo baits): il formato non cambia.
+  - Il boss non conta tra le specie della zona: per attirarlo serve prima l'esca.
+  - L'esca non si consuma: se il boss scappa si puo' riprovare. L'uso dell'esca e' della US-14.
+endlegend
+
+@enduml

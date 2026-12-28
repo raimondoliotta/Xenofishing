@@ -1,14 +1,25 @@
-@startuml PauseGame_TDD
+@startuml
 
 title XenoFishing - Pausa (US-05)
 
 ' ---------------- Observer ----------------
-package "Menu Pausa (Observer)" {
+package "Menu di pausa (Observer)" {
   class PauseMenu {
     - pauseButton : Button
-    - resumeButton : Button
-    + show() : void
-    + hide() : void
+    - continueButton : Button
+    - fishdexButton : Button
+    - keybindingsButton : Button
+    - mainMenuButton : Button
+    - exitButton : Button
+    - open : boolean
+    - keyHeld : boolean
+    + open() : void
+    + close() : void
+    + isOpen() : boolean
+    + goToMainMenu() : void
+    + openFishdex() : void
+    + keyPressed() : void
+    + keyReleased() : void
   }
 
   class Button <<Publisher>> {
@@ -20,20 +31,39 @@ package "Menu Pausa (Observer)" {
     + update(source : Button) : void
   }
 
-  class PauseListener {
+  class PauseListener <<ConcreteSubscriber>> {
     - pauseMenu : PauseMenu
     + update(source : Button) : void
   }
 
-  class ResumeListener {
+  class ResumeListener <<ConcreteSubscriber>> {
     - pauseMenu : PauseMenu
     + update(source : Button) : void
+  }
+
+  class PauseKeys {
+    + {static} bind(target : JComponent, press : Runnable, release : Runnable) : void
+  }
+
+  class MainMenu {
+    + showPauseMenu() : void
+    + hidePauseMenu() : void
+  }
+}
+
+' ---------------- Interfaccia di pesca ----------------
+package "Interfaccia di pesca (Swing)" {
+  class FishingPanel <<View>> {
+    - pauseMenu : PauseMenu
+    - togglePause() : void
+    + onFocusLost() : void
   }
 }
 
 ' ---------------- Facade + Singleton ----------------
 package "Facade (Singleton)" {
   class GameFacade <<Singleton>> {
+    - basePaused : boolean
     + {static} getInstance() : GameFacade
     + pauseGame() : void
     + resumeGame() : void
@@ -41,64 +71,47 @@ package "Facade (Singleton)" {
   }
 }
 
-' ---------------- Partita + State ----------------
-package "Partita (State)" {
-  class Game <<Context>> {
-    - currentState : GameState
-    + setState(s : GameState) : void
+' ---------------- Minigioco ----------------
+package "Minigioco di pesca (State, US-08)" {
+  class FishingMinigame <<Context>> {
+    - currentState : FishingState
+    - paused : boolean
+    - pauseStart : long
+    - totalPause : long
     + pause() : void
     + resume() : void
     + isPaused() : boolean
+    ~ nowMs() : long
   }
 
-  interface GameState <<State>> {
-    + pause(g : Game) : void
-    + resume(g : Game) : void
-    + isPaused() : boolean
-  }
+  interface FishingState <<State>>
 
-  class PlayingState <<ConcreteState>> {
-    + pause(g : Game) : void
-    + resume(g : Game) : void
-    + isPaused() : boolean
-  }
-
-  class PausedState <<ConcreteState>> {
-    + pause(g : Game) : void
-    + resume(g : Game) : void
-    + isPaused() : boolean
+  interface GameClock {
+    + nowMs() : long
   }
 }
 
 ' ---------------- Test (TDD) ----------------
-package "Test JUnit - Story #5" {
+package "Test JUnit" {
   abstract class TestCase <<junit>> {
     # setUp() : void
     # tearDown() : void
   }
 
-  class PauseGameTest <<TestCase>> {
-    - facade : GameFacade
-    # setUp() : void
-    # tearDown() : void
-    + testInitialStateIsPlaying()
-    + testPauseChangesStateToPaused()
-    + testResumeChangesStateToPlaying()
-    + testPausePreservesGameProgress()
-    + testPauseWithoutCurrentGameDoesNotFail()
-  }
-
   class PauseMenuTest <<TestCase>> {
-    - pauseMenu : PauseMenu
     - facade : GameFacade
-    # setUp() : void
-    # tearDown() : void
-    + testPauseMenuHasPauseAndResumeButtons()
-    + testClickPauseNotifiesListener()
-    + testClickResumeNotifiesListener()
+    - minigame : FishingMinigame
+    - pause : PauseMenu
+    + testPauseButtonOpensPauseScreen()
+    + testPauseButtonAgainCloses()
+    + testContinueResumesWhereLeft()
+    + testMainMenuButtonGoesBackKeepingSave()
+    + testHeldKeyTogglesOnce()
   }
 
-  class PauseTestSuite <<TestSuite>> {
+  class PauseMenuPanelTest <<TestCase>>
+
+  class PauseMenuTestSuite <<TestSuite>> {
     + {static} suite() : Test
   }
 }
@@ -109,36 +122,45 @@ PauseMenu *-- Button
 Button o-- ButtonListener : notifica
 ButtonListener <|.. PauseListener
 ButtonListener <|.. ResumeListener
-PauseListener --> PauseMenu
-PauseListener --> GameFacade : pauseGame()
-ResumeListener --> PauseMenu
-ResumeListener --> GameFacade : resumeGame()
+PauseListener --> PauseMenu : open() / close()
+ResumeListener --> PauseMenu : close()
+PauseMenu --> MainMenu : showPauseMenu()\nhidePauseMenu()
+FishingPanel --> PauseMenu : pulsante, P, Esc\ne perdita del focus
+FishingPanel ..> PauseKeys : bind()
 
 ' Facade
-GameFacade --> Game : currentGame
+PauseMenu --> GameFacade : pauseGame()\nresumeGame()
+GameFacade --> FishingMinigame : pause() / resume()
 
-' State
-Game o-- GameState : currentState
-GameState <|.. PlayingState
-GameState <|.. PausedState
-PlayingState ..> PausedState : <<transitions>>
-PausedState ..> PlayingState : <<transitions>>
+' Minigioco
+FishingMinigame *-- FishingState : currentState\n(conservato in pausa)
+FishingMinigame --> GameClock : nowMs()
 
 ' Test
-TestCase <|-- PauseGameTest
 TestCase <|-- PauseMenuTest
-PauseGameTest ..> GameFacade
-PauseGameTest ..> Game
+TestCase <|-- PauseMenuPanelTest
 PauseMenuTest ..> PauseMenu
 PauseMenuTest ..> GameFacade
-PauseTestSuite o-- PauseGameTest
-PauseTestSuite o-- PauseMenuTest
+PauseMenuPanelTest ..> FishingPanel
+PauseMenuTestSuite o-- PauseMenuTest
+PauseMenuTestSuite o-- PauseMenuPanelTest
 
-note top of PauseTestSuite
+note top of PauseMenuTestSuite
   Criteri di accettazione story #5:
-  - il giocatore puo' mettere in pausa in qualsiasi momento
+  - il giocatore puo' mettere in pausa durante la pesca
+    e alla Palafitta (pulsante, tasto P o Esc)
   - i progressi correnti restano intatti senza perdite
   - alla ripresa il gioco torna esattamente dove era stato lasciato
 end note
+
+legend bottom
+  <b>Note</b>
+  - Prima versione: Game aveva gli stati PlayingState e PausedState.
+    Nel codice la pausa e' un valore del minigioco: non e' un FishingState,
+    perche' deve conservare lo stato in corso (lancio, attesa o cattura).
+  - Il tempo in pausa si sottrae in nowMs(): barra e tempo rimanente non avanzano.
+  - Alla Palafitta non c'e' un minigioco: la pausa e' basePaused della facade.
+  - Intro e dialoghi non hanno il menu di pausa.
+endlegend
 
 @enduml
