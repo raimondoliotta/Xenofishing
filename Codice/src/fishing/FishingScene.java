@@ -1,5 +1,6 @@
 package fishing;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -18,6 +19,7 @@ import travel.TravelMap;
 import travel.ZoneStop;
 import fishdex.FishdexView;
 import hud.HudView;
+import partita.Boss;
 import partita.Fishdex;
 import partita.SpeciesEntry;
 import partita.Zone;
@@ -447,8 +449,27 @@ final class FishingScene {
         }
     }
 
+    /** L'ombra del boss gira intorno al galleggiante; quando abbocca lo raggiunge e tira la lenza (US-14). */
+    void drawBossShadow(Graphics2D g, Boss boss, FishingMinigame game, long sinceCast) {
+        double angle = sinceCast * .0022;
+        double x = 312 + 62 * Math.sin(angle);
+        double y = 150 + 16 * Math.cos(angle);
+        double side = Math.max(-1, Math.min(1, 3 * Math.cos(angle)));
+        if (game.isStriking()) {
+            double bite = game.attempts() > 0 ? 1
+                    : Math.min(1, (FishingMinigame.WINDOW_MS - game.remainingMs()) / 250.0);
+            x += (FLOAT_X - 52 + 3 * Math.sin(sinceCast * .05) - x) * bite;
+            y += (FLOAT_Y - 5 + 2 * Math.cos(sinceCast * .037) - y) * bite;
+            side += (1 - side) * bite;
+        }
+        Graphics2D water = (Graphics2D) g.create();
+        water.setComposite(AlphaComposite.SrcOver.derive(Math.min(1f, sinceCast / 800f)));
+        BossSprites.drawShadow(water, boss, x, y, side);
+        water.dispose();
+    }
+
     void drawBoat(Graphics2D g, long now, long sinceCast, long sincePull, boolean cast,
-                  FishingResult result, boolean strike, String species) {
+                  FishingResult result, boolean strike, String species, Boss boss) {
         int bob = (int) Math.round(2 * Math.sin(now * .0027));
         int boatX = 155 + (int) (3 * Math.sin(now * .0016));
         int boatY = 128 + bob;
@@ -462,7 +483,7 @@ final class FishingScene {
         boolean waiting = cast && result == null;
         boolean caught = result == FishingResult.CAUGHT;
         int tipX = boatX + 80;
-        int tipY = boatY + (waiting ? 15 : -12);
+        int tipY = boatY + (waiting || (caught && boss != null) ? 15 : -12); // Il boss piega la canna.
         g.setColor(INK);
         for (int i = -1; i <= 1; i++) g.drawLine(boatX + 16, boatY + 3 + i, tipX, tipY + i);
         g.setColor(GOLD);
@@ -485,7 +506,9 @@ final class FishingScene {
                 g.drawOval(x - radius, y - radius, 2 * radius, 2 * radius);
             }
         }
-        if (caught) {
+        if (caught && boss != null) {
+            BossSprites.drawOnLine(g, boss, x, y);
+        } else if (caught) {
             FishSprites.drawOnLine(g, species, x, y);
         } else {
             g.setColor(INK);
@@ -619,7 +642,7 @@ final class FishingScene {
     }
 
     void drawHud(Graphics2D g, FishingMinigame game, FishingResult result,
-                 String newSpecies, String specialBait, boolean saveFailed, boolean fishdexOwned) {
+                 NewSpeciesNotifier news, String castHint, boolean saveFailed, boolean fishdexOwned) {
         plaque(g, MAP_BUTTON.x, MAP_BUTTON.y, MAP_BUTTON.width, MAP_BUTTON.height);
         text(g, "M  MAPPA", 343, 23, SMALL, CREAM);
         Rectangle pause = FishingPanel.PAUSE_BUTTON;
@@ -643,12 +666,14 @@ final class FishingScene {
         if (game.isCasting() || game.isStriking()) {
             drawMeter(g, game);
         } else if (result != null) {
-            showResult(g, result, game, newSpecies, saveFailed);
-            if (!specialBait.isEmpty()) drawSpecialBait(g, specialBait);
+            showResult(g, result, game, news.getLastMessage(), saveFailed);
+            String reward = news.getBaitMessage().isEmpty() ? news.getZoneMessage() : news.getBaitMessage();
+            if (!reward.isEmpty()) drawReward(g, reward);
         } else if (game.canCast()) {
-            prompt(g, "LANCIA LA LENZA", GOLD, "Clic sinistro per avviare la barra");
+            prompt(g, "LANCIA LA LENZA", GOLD, castHint);
         } else {
-            prompt(g, "LANCIO " + game.quality(), qualityColor(game.quality()), "Attendi che il pesce abbocchi...");
+            prompt(g, "LANCIO " + game.quality(), qualityColor(game.quality()), game.boss().isPresent()
+                    ? "Qualcosa di enorme si avvicina..." : "Attendi che il pesce abbocchi...");
         }
     }
 
@@ -661,8 +686,8 @@ final class FishingScene {
         text(g, message, 10 + width / 2, 49, SMALL, CORAL);
     }
 
-    // Targhetta sopra il risultato (US-13): resta finche' il giocatore chiude la cattura.
-    private static void drawSpecialBait(Graphics2D g, String message) {
+    // Esca ricevuta (US-13) o zona aperta (US-14): resta finche' il giocatore chiude la cattura.
+    private static void drawReward(Graphics2D g, String message) {
         int width = g.getFontMetrics(SMALL).stringWidth(message) + 22;
         plaque(g, 240 - width / 2, 181, width, 21);
         text(g, message, 240, 195, SMALL, GOLD);
@@ -695,11 +720,13 @@ final class FishingScene {
                 text(g, level.name(), TRACK_X + (level.start() + end) / 2, 250, SMALL, color);
             }
         } else {
-            text(g, "CATTURA", 126, 209, LARGE, GREEN);
+            Boss boss = game.boss().orElse(null);
+            text(g, boss == null ? "CATTURA" : "BOSS", 126, 209, LARGE, boss == null ? GREEN : CORAL);
             drawAttempts(g, game);
-            text(g, "Centri " + game.hits() + "/" + FishingMinigame.REQUIRED_HITS, 126, 250, SMALL, GREEN);
-            text(g, "Clic sul verde", 240, 250, SMALL, CREAM);
-            text(g, "Prova " + (game.attempts() + 1) + "/" + FishingMinigame.MAX_ATTEMPTS, 354, 250, SMALL, GOLD);
+            text(g, "Centri " + game.hits() + "/" + game.requiredHits(), 126, 250, SMALL, GREEN);
+            if (boss == null) text(g, "Clic sul verde", 240, 250, SMALL, CREAM);
+            else text(g, boss.getDisplayName().toUpperCase(Locale.ROOT), 240, 250, SMALL, CORAL);
+            text(g, "Prova " + (game.attempts() + 1) + "/" + game.maxAttempts(), 354, 250, SMALL, GOLD);
             long tenths = (game.remainingMs() + 99) / 100;
             text(g, "Tempo " + tenths / 10 + "," + tenths % 10 + " s", 349, 208, SMALL, CREAM);
             g.setColor(CORAL);
@@ -719,8 +746,8 @@ final class FishingScene {
     }
 
     private static void drawAttempts(Graphics2D g, FishingMinigame game) {
-        for (int i = 0; i < FishingMinigame.MAX_ATTEMPTS; i++) {
-            int x = 234 + (i - FishingMinigame.MAX_ATTEMPTS / 2) * 19;
+        for (int i = 0; i < game.maxAttempts(); i++) {
+            int x = 234 + (i - game.maxAttempts() / 2) * 19;
             int y = 198;
             boolean played = i < game.attempts();
             boolean hit = played && game.hitAt(i);
@@ -745,12 +772,14 @@ final class FishingScene {
                                    String newSpecies, boolean saveFailed) {
         String score = game.attempts() == 0 ? "" : game.hits() + " su " + game.attempts() + "   ";
         String retry = score + "[ Clicca qui per rilanciare ]";
+        boolean boss = game.boss().isPresent();
         switch (result) {
-            case MISSED -> prompt(g, "PESCE SCAPPATO!", CORAL, retry);
+            case MISSED -> prompt(g, boss ? "IL BOSS È SCAPPATO!" : "PESCE SCAPPATO!", CORAL, retry);
             case TOO_EARLY -> prompt(g, "TROPPO PRESTO!", CORAL, retry);
             case TOO_LATE -> prompt(g, "TROPPO TARDI!", CORAL, retry);
             case CAUGHT -> {
-                String title = newSpecies.isEmpty() ? "Cattura!  " + game.species() : newSpecies;
+                String title = !newSpecies.isEmpty() ? newSpecies
+                        : (boss ? "Boss catturato!  " : "Cattura!  ") + game.species();
                 String hint = saveFailed ? "Errore salvataggio. Clic per chiudere" : score + "[ Clic per chiudere ]";
                 prompt(g, title, GREEN, hint);
             }

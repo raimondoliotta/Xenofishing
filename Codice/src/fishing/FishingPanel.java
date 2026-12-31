@@ -25,6 +25,7 @@ import menu.PauseKeys;
 import menu.PauseMenu;
 import fishdex.FishdexView;
 import hud.HudView;
+import partita.Boss;
 import partita.Zone;
 import travel.TravelMap;
 
@@ -446,17 +447,26 @@ public final class FishingPanel extends JPanel {
         if (hud.isVisible()) scene.drawEquipment(g, hud, facade.canChangeRod(), facade.canChangeBait());
     }
 
+    /** Con l'esca della zona il giocatore deve sapere come sfidare il boss (US-14). */
+    private String castHint() {
+        if (facade.isBossLured(zone)) return "Con questa esca abbocca il boss della zona";
+        if (facade.canLureBoss(zone)) return "Clicca sull'esca in alto per attirare il boss";
+        return "Clic sinistro per avviare la barra";
+    }
+
     private void drawFishing(Graphics2D g) {
         long now = minigame.nowMs();
         scene.drawSea(g, now);
         // Il timer richiede solo il ridisegno. Una richiesta accodata non apre il segnale.
         minigame.frame();
         FishingResult result = minigame.result().orElse(null);
-        scene.drawBoat(g, now, now - castTime, now - catchTime, minigame.quality() != null,
-                result, minigame.isStriking(), minigame.species());
+        Boss boss = minigame.boss().orElse(null);
+        boolean cast = minigame.quality() != null;
+        if (boss != null && cast && result == null) scene.drawBossShadow(g, boss, minigame, now - castTime);
+        scene.drawBoat(g, now, now - castTime, now - catchTime, cast,
+                result, minigame.isStriking(), minigame.species(), boss);
         drawEquipment(g);
-        scene.drawHud(g, minigame, result, notifier.getLastMessage(), notifier.getBaitMessage(),
-                saveFailed, facade.hasFishdex());
+        scene.drawHud(g, minigame, result, notifier, castHint(), saveFailed, facade.hasFishdex());
         if (showPracticeZones()) {
             scene.drawPracticeZones(g, practiceZones, zone, facade.getCurrentGame().getFishdex());
         }

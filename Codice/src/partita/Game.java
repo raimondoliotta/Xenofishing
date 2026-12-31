@@ -1,14 +1,17 @@
 package partita;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Partita in corso. E' il Product del Builder, l'Originator del Memento
  * e il Publisher dell'Observer che tiene aggiornato l'HUD.
  * Lo stato viene serializzato come stringa nel formato:
- * zone=PALAFITTA;level=0;rods=1,0,0,0;baits=0,0,0,0;equippedRod=CANNA_BASE;equippedBait=NESSUNA;tutorialCompleted=false;fishdexOwned=false;rocketAssembled=false;fishdex=nome:1|altro:0
+ * zone=PALAFITTA;level=0;rods=1,0,0,0;baits=0,0,0,0;equippedRod=CANNA_BASE;equippedBait=NESSUNA;tutorialCompleted=false;fishdexOwned=false;rocketAssembled=false;bosses=0,0,0,0;fishdex=nome:1|altro:0
  * La zona di ogni specie non viene salvata: fa parte del catalogo costruito dal Director.
  */
 public class Game {
@@ -20,6 +23,7 @@ public class Game {
     private boolean tutorialCompleted;
     private boolean fishdexOwned;
     private boolean rocketAssembled;
+    private final Set<Boss> caughtBosses = EnumSet.noneOf(Boss.class);
     private Rod equippedRod = Rod.CANNA_BASE;
     private Bait equippedBait = Bait.NESSUNA;
     private final List<HudListener> listeners = new ArrayList<>();
@@ -34,6 +38,10 @@ public class Game {
     /** @return true se il razzo e' gia' stato assemblato con Capitan Venny. */
     public boolean isRocketAssembled() { return rocketAssembled; }
     public void setRocketAssembled(boolean b) { rocketAssembled = b; }
+
+    /** @return true se il boss e' gia' stato catturato (US-14). */
+    public boolean isBossCaught(Boss b) { return caughtBosses.contains(b); }
+    public void setBossCaught(Boss b) { caughtBosses.add(b); }
 
     public Game() {
         this.zone = Zone.PALAFITTA;
@@ -95,6 +103,8 @@ public class Game {
         sb.append(";tutorialCompleted=").append(tutorialCompleted);
         sb.append(";fishdexOwned=").append(fishdexOwned);
         sb.append(";rocketAssembled=").append(rocketAssembled);
+        sb.append(";bosses=").append(joinFlags(
+                Arrays.stream(Boss.values()).map(caughtBosses::contains).toList()));
         sb.append(";fishdex=");
         boolean first = true;
         for (Map.Entry<String, Boolean> e : fishdex.getCaught().entrySet()) {
@@ -116,6 +126,7 @@ public class Game {
         equippedRod = Rod.CANNA_BASE; // I vecchi salvataggi non hanno l'equipaggiamento.
         equippedBait = Bait.NESSUNA;
         rocketAssembled = false; // Il finale invece non esisteva ancora.
+        caughtBosses.clear(); // E nemmeno i boss.
 
         for (String field : m.getState().split(";")) {
             String[] kv = field.split("=", 2);
@@ -131,6 +142,12 @@ public class Game {
                 case "rocketAssembled" -> rocketAssembled = Boolean.parseBoolean(value);
                 case "rods" -> rods = parseFlags(value);
                 case "baits" -> baits = parseFlags(value);
+                case "bosses" -> {
+                    List<Boolean> caught = parseFlags(value);
+                    for (Boss b : Boss.values()) {
+                        if (b.ordinal() < caught.size() && caught.get(b.ordinal())) caughtBosses.add(b);
+                    }
+                }
                 case "fishdex" -> {
                     if (!value.isEmpty()) {
                         for (String entry : value.split("\\|")) {

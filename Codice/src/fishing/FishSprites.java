@@ -65,12 +65,12 @@ public final class FishSprites {
 
     // Campionamento al centro del pixel e trasparenza binaria sulla griglia logica 480 x 270.
     // Le due dimensioni sono calcolate una volta sola, mai nel ciclo di animazione.
-    private static BufferedImage render(BufferedImage source, int width, int height) {
+    static BufferedImage render(BufferedImage source, int width, int height) {
         BufferedImage sprite = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int pixel = source.getRGB((2 * x + 1) * CELL_W / (2 * width),
-                        (2 * y + 1) * CELL_H / (2 * height));
+                int pixel = source.getRGB((2 * x + 1) * source.getWidth() / (2 * width),
+                        (2 * y + 1) * source.getHeight() / (2 * height));
                 if ((pixel >>> 24) >= 128) sprite.setRGB(x, y, pixel | 0xFF000000);
             }
         }

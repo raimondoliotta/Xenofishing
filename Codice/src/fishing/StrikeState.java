@@ -32,10 +32,10 @@ final class StrikeState extends MovingBar {
 
     private void resolve(FishingMinigame game, long now, boolean hit) {
         game.recordAttempt(hit);
-        int left = FishingMinigame.MAX_ATTEMPTS - game.attempts();
-        if (game.hits() >= FishingMinigame.REQUIRED_HITS) {
+        int left = game.maxAttempts() - game.attempts();
+        if (game.hits() >= game.requiredHits()) {
             game.finish(FishingResult.CAUGHT);
-        } else if (game.hits() + left < FishingMinigame.REQUIRED_HITS) {
+        } else if (game.hits() + left < game.requiredHits()) {
             game.finish(now >= deadlineMs ? FishingResult.TOO_LATE : FishingResult.MISSED);
         } else {
             // La linea continua la corsa. Cambiano solo bersaglio e tempo disponibile.

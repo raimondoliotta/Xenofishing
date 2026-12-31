@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
+import partita.Boss;
 
 /** Context del minigioco. Tutti gli istanti sono millisecondi di gioco attivo. */
 public final class FishingMinigame {
+    // Pesci normali. Contro un boss valgono maxAttempts() e requiredHits().
     public static final int MAX_ATTEMPTS = 5;
     public static final int REQUIRED_HITS = 3;
     // Durata di una traversata. Il tempo per tentativo resta indipendente dalla velocità.
@@ -23,11 +25,13 @@ public final class FishingMinigame {
     private final GameClock clock;
     private final FishingSession session;
     private final FishingDifficulty difficulty;
+    private final FishingDifficulty bossDifficulty;
     private final SpeciesSelector selector;
     private final SeaEventGenerator seaEvents;
     private SeaEvent seaEvent = new CalmSea();
     private FishingState currentState = new ReadyState();
     private String species;
+    private Boss boss;
     private CastQuality quality;
     private boolean paused;
     private long pauseStart;
@@ -56,6 +60,7 @@ public final class FishingMinigame {
             throw new IllegalArgumentException("Il selettore appartiene a un'altra zona");
         }
         this.difficulty = Objects.requireNonNull(difficulty);
+        bossDifficulty = new BossDifficulty(difficulty);
         this.session = Objects.requireNonNull(session);
         this.clock = Objects.requireNonNull(clock);
         this.seaEvents = Objects.requireNonNull(seaEvents);
@@ -79,6 +84,7 @@ public final class FishingMinigame {
         selector.checkZone(species);
         clearAttempt();
         this.species = species;
+        boss = Boss.named(species).orElse(null);
         // L'evento si sceglie al lancio e vale per tutto il tentativo.
         seaEvent = seaEvents.next();
         setState(new CastingState(nowMs(), seaEvent.waitMs(waitMs)));
@@ -86,6 +92,7 @@ public final class FishingMinigame {
 
     private void clearAttempt() {
         species = null;
+        boss = null;
         quality = null;
         seaEvent = new CalmSea();
         attempts.clear();
@@ -130,14 +137,18 @@ public final class FishingMinigame {
     }
 
     public int targetStart() { return quality == null ? -1 : targetStart; }
+    private FishingDifficulty rules() { return boss == null ? difficulty : bossDifficulty; }
+
     /** L'evento modifica i valori della zona, senza accumulare effetti tra tentativi. */
     public long strikeSweepMs() {
-        return seaEvent.strikeSweepMs(difficulty.strikeSweepMs());
+        return seaEvent.strikeSweepMs(rules().strikeSweepMs());
     }
 
     public int targetWidth() {
-        return quality == null ? 0 : seaEvent.targetWidth(difficulty.targetWidth(quality));
+        return quality == null ? 0 : seaEvent.targetWidth(rules().targetWidth(quality));
     }
+    public int requiredHits() { return rules().requiredHits(); }
+    public int maxAttempts() { return rules().maxAttempts(); }
     public SeaEvent seaEvent() { return seaEvent; }
     public int hits() { return hits; }
     public int attempts() { return attempts.size(); }
@@ -179,6 +190,8 @@ public final class FishingMinigame {
     public long remainingMs() { return currentState.remainingMs(nowMs()); }
     public boolean isPaused() { return paused; }
     public String species() { return species; }
+    /** @return il boss sfidato in questo tentativo; vuoto con un pesce normale (US-14). */
+    public Optional<Boss> boss() { return Optional.ofNullable(boss); }
 
     long nowMs() {
         return (paused ? pauseStart : clock.nowMs()) - totalPause;

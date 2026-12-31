@@ -2,6 +2,7 @@ package facade;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 import builder.NewGameDirector;
 import builder.StarterGameBuilder;
@@ -15,6 +16,7 @@ import finale.Ending;
 import finale.EndingListener;
 import finale.StoryEnding;
 import fishdex.FishdexView;
+import fishing.BossCatchListener;
 import fishing.FishdexRegistrationListener;
 import fishing.FishingMinigame;
 import fishing.FishingSession;
@@ -22,10 +24,12 @@ import fishing.GameClock;
 import fishing.NewSpeciesNotifier;
 import fishing.SeaEventGenerator;
 import fishing.SpecialBaitListener;
+import fishing.SpeciesSelector;
 import fishing.ZoneDifficulty;
 import hud.HudView;
 import intro.Intro;
 import partita.Bait;
+import partita.Boss;
 import partita.Rod;
 import partita.SpeciesCatalog;
 import partita.Zone;
@@ -286,9 +290,15 @@ public final class GameFacade {
         FishingSession session = new FishingSession(zone);
         FishdexRegistrationListener registration = new FishdexRegistrationListener(this, notifier);
         SpecialBaitListener bait = new SpecialBaitListener(this, notifier);
+        BossCatchListener boss = new BossCatchListener(this, notifier);
         // Una sessione precedente non deve registrare catture nella nuova partita.
         session.subscribe(event -> {
             if (session != activeSession) return;
+            // Il boss non e' una specie: non passa dal Fishdex e non conta per l'esca.
+            if (Boss.forZone(zone).getDisplayName().equals(event.getSpecies())) {
+                boss.onCatch(event);
+                return;
+            }
             if (!SpeciesCatalog.forZone(zone).contains(event.getSpecies())) {
                 throw new IllegalArgumentException("Specie estranea alla zona: " + event.getSpecies());
             }
@@ -321,7 +331,8 @@ public final class GameFacade {
     public FishingMinigame openMinigame(Zone zone, GameClock clock, NewSpeciesNotifier notifier,
                                         SeaEventGenerator seaEvents) {
         FishingSession session = startFishing(zone, notifier);
-        fishing = new FishingMinigame(session, clock, seaEvents, ZoneDifficulty.forZone(session.getZone()));
+        fishing = new FishingMinigame(session, clock, seaEvents, ZoneDifficulty.forZone(zone),
+                new SpeciesSelector(zone, ThreadLocalRandom.current(), () -> isBossLured(zone)));
         return fishing;
     }
 
@@ -416,6 +427,41 @@ public final class GameFacade {
         Bait bait = Bait.forZone(zone);
         return bait != Bait.NESSUNA && currentGame.getFishdex().getSection(zone).isComplete()
                 && !currentGame.getInventory().hasBait(bait.getIndex());
+    }
+
+    // ------------------------- boss di zona (US-14) -------------------------
+
+    /** @return true se il boss della zona si puo' sfidare: l'esca c'e' e non e' ancora stato catturato. */
+    public boolean canLureBoss(Zone zone) {
+        return currentGame != null && zone != Zone.PALAFITTA && currentGame.owns(Bait.forZone(zone))
+                && !currentGame.isBossCaught(Boss.forZone(zone));
+    }
+
+    /** @return true se al prossimo lancio nella zona abbocca il boss: la sua esca e' equipaggiata. */
+    public boolean isBossLured(Zone zone) {
+        return canLureBoss(zone) && currentGame.getEquippedBait() == Bait.forZone(zone);
+    }
+
+    /**
+     * Registra la cattura del boss, apre la zona successiva e salva.
+     *
+     * @return la zona appena sbloccata; vuoto se era gia' aperta o se non ce ne sono altre
+     */
+    public Optional<Zone> catchBoss(Zone zone) {
+        if (!canLureBoss(zone)) return Optional.empty();
+        Boss boss = Boss.forZone(zone);
+        GameMemento before = currentGame.createMemento();
+        // Nella partita di prova le zone sono gia' aperte e il livello non cambia.
+        Optional<Zone> unlocked = boss.getNextZone().filter(next -> !access.isUnlocked(currentGame, next));
+        currentGame.setBossCaught(boss);
+        if (unlocked.isPresent()) currentGame.setLevel(boss.ordinal() + 1); // L'ultimo mare raggiunto.
+        try {
+            saveManager.save(currentGame.createMemento());
+        } catch (RuntimeException failure) {
+            currentGame.restore(before);
+            throw failure;
+        }
+        return unlocked;
     }
 
     public boolean isPaused() {
